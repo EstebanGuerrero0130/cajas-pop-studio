@@ -1,0 +1,103 @@
+﻿Pop (estilo caja)|Fredoka
+Pop (estilo caja)|Lilita One
+Pop (estilo caja)|Titan One
+Pop (estilo caja)|Luckiest Guy
+Pop (estilo caja)|Baloo 2
+Pop (estilo caja)|Chewy
+Pop (estilo caja)|Bowlby One
+Pop (estilo caja)|Paytone One
+Pop (estilo caja)|Passion One
+Pop (estilo caja)|Sigmar One
+Pop (estilo caja)|Rubik
+Pop (estilo caja)|Nunito
+Pop (estilo caja)|Poppins
+Pop (estilo caja)|Montserrat
+Franquicia|Oswald
+Franquicia|Bebas Neue
+Franquicia|Anton
+Franquicia|Archivo Black
+Franquicia|League Gothic
+Franquicia|Teko
+Franquicia|Roboto Condensed
+Franquicia|Fjalla One
+Franquicia|Big Shoulders Display
+Franquicia|Saira Condensed
+Anime|Bangers
+Anime|Dela Gothic One
+Anime|Reggae One
+Anime|Rampart One
+Anime|Potta One
+Anime|Mochiy Pop One
+Anime|Zen Dots
+Anime|DotGothic16
+Anime|Yusei Magic
+Anime|Train One
+Anime|Stick
+Anime|Kaisei Decol
+Anime|RocknRoll One
+Anime|Hachi Maru Pop
+Anime|Kosugi Maru
+Ciencia ficcion|Orbitron
+Ciencia ficcion|Audiowide
+Ciencia ficcion|Michroma
+Ciencia ficcion|Exo 2
+Ciencia ficcion|Russo One
+Ciencia ficcion|Oxanium
+Ciencia ficcion|Aldrich
+Ciencia ficcion|Turret Road
+Ciencia ficcion|Syncopate
+Ciencia ficcion|Wallpoet
+Ciencia ficcion|Major Mono Display
+Ciencia ficcion|Quantico
+Ciencia ficcion|Electrolize
+Ciencia ficcion|Chakra Petch
+Terror|Creepster
+Terror|Nosifer
+Terror|Butcherman
+Terror|Eater
+Terror|Metal Mania
+Terror|Frijole
+Terror|Griffy
+Terror|Jolly Lodger
+Terror|Rubik Wet Paint
+Terror|Sedgwick Ave Display
+Fantasia|Cinzel
+Fantasia|Cinzel Decorative
+Fantasia|MedievalSharp
+Fantasia|Uncial Antiqua
+Fantasia|Pirata One
+Fantasia|UnifrakturMaguntia
+Fantasia|Almendra
+Fantasia|Metamorphous
+Fantasia|New Rocker
+Fantasia|Macondo
+Comic|Permanent Marker
+Comic|Comic Neue
+Comic|Bungee
+Comic|Bungee Shade
+Comic|Bungee Inline
+Comic|Carter One
+Comic|Sniglet
+Comic|Rubik Mono One
+Comic|Shrikhand
+Comic|Knewave
+Comic|Racing Sans One
+Comic|Boogaloo
+Comic|Gochi Hand
+Comic|Freckle Face
+Retro y gamer|Press Start 2P
+Retro y gamer|VT323
+Retro y gamer|Silkscreen
+Retro y gamer|Pacifico
+Retro y gamer|Lobster
+Retro y gamer|Righteous
+Retro y gamer|Monoton
+Retro y gamer|Faster One
+Retro y gamer|Rubik Glitch
+Retro y gamer|Black Ops One
+Retro y gamer|Special Elite
+Retro y gamer|Abril Fatface
+Retro y gamer|Alfa Slab One
+Retro y gamer|Ultra
+Retro y gamer|Rye
+Retro y gamer|Graduate

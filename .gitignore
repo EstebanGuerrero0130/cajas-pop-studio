@@ -1,0 +1,13 @@
+﻿dist/*.exe
+dist/CajasPopStudio.anterior*.exe
+bin/
+obj/
+*.dll
+*.pdb
+*.log
+errores.log
+*.tmp
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini
