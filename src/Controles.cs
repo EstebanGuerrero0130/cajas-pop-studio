@@ -670,7 +670,7 @@ namespace CajasPop
                 using (SolidBrush b = new SolidBrush(Tema.Texto))
                     g.DrawString(Text, Font, b, new RectangleF(Tema.S(4), Height * 0.62f, Width - Tema.S(8), Tema.S(30)), sf);
                 using (Font f = Tema.F(7.5f)) using (SolidBrush b = new SolidBrush(Tema.Tenue))
-                    g.DrawString(Blister ? string.Format("{0:0.#} × {1:0.#} cm", W / 10, H / 10) : string.Format("{0:0.#}×{1:0.#}×{2:0.#} cm", W / 10, H / 10, D / 10), f, b,
+                    g.DrawString(Blister ? string.Format("{0:0} × {1:0} mm", W, H) : string.Format("{0:0}×{1:0}×{2:0} mm", W, H, D), f, b,
                                  new RectangleF(0, Height - Tema.S(20), Width, Tema.S(18)), sf);
             }
         }

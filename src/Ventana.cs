@@ -312,7 +312,7 @@ namespace CajasPop
         bool interactuando, texAlta;
         Bitmap fondoLienzo;
         Point ultimo; bool arrastrando;
-        string catFuentes = "Pop (estilo caja)", catEstilos = "Todos";
+        string catEstilos = "Todos";
         int papelSel;
         bool lineasPdf = true;
         string toast; DateTime toastHasta; string ultimaRuta; Timer timerToast = new Timer { Interval = 250 };
@@ -435,11 +435,13 @@ namespace CajasPop
         {
             Diseno c = x.Clonar();
             Func<byte[], int> h = b => b == null ? 0 : b.GetHashCode();
-            string imgs = string.Join(",", h(c.ImgPersonaje), h(c.ImgLateral), h(c.ImgLogo), h(c.ImgFondo), h(c.ImgPersonaje2),
-                h(c.ImgFondoFrente), h(c.ImgFondoLados), h(c.ImgFondoTrasera), h(c.ImgFondoTapas), string.Join(".", c.Libres.Select(l => h(l.Imagen))));
-            c.ImgPersonaje = c.ImgLateral = c.ImgLogo = c.ImgFondo = c.ImgPersonaje2 = null;
+            string imgs = string.Join(",", h(c.ImgPersonaje), h(c.ImgLateral), h(c.ImgTrasera), h(c.ImgLogo), h(c.ImgFondo), h(c.ImgPersonaje2),
+                h(c.ImgFondoFrente), h(c.ImgFondoLados), h(c.ImgFondoTrasera), h(c.ImgFondoTapas), h(c.ImgEscenarioBase),
+                string.Join(".", c.Libres.Select(l => h(l.Imagen))), string.Join(".", c.Lote.Select(f => h(f.ImagenBytes))));
+            c.ImgPersonaje = c.ImgLateral = c.ImgTrasera = c.ImgLogo = c.ImgFondo = c.ImgPersonaje2 = c.ImgEscenarioBase = null;
             c.ImgFondoFrente = c.ImgFondoLados = c.ImgFondoTrasera = c.ImgFondoTapas = null;
             foreach (ElementoLibre l in c.Libres) l.Imagen = null;
+            foreach (FilaLote fl in c.Lote) fl.ImagenBytes = null;
             using (MemoryStream ms = new MemoryStream())
             {
                 new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(Diseno)).WriteObject(ms, c);
@@ -544,7 +546,7 @@ namespace CajasPop
             if (imgs.Count > 1)
             {
                 // varias imágenes: cada una es un personaje del lote
-                foreach (string a in imgs) d.Lote.Add(new FilaLote { Nombre = Path.GetFileNameWithoutExtension(a).ToUpper(), Imagen = a });
+                foreach (string a in imgs) d.Lote.Add(new FilaLote { Nombre = Path.GetFileNameWithoutExtension(a).ToUpper(), Imagen = a, ImagenBytes = LeerBytesSeguro(a) });
                 Cambio(); MostrarSeccion(6);
                 Toast(imgs.Count + " personajes agregados al lote", null, 4);
                 return;
@@ -891,15 +893,29 @@ namespace CajasPop
                 CampoTxt("Nombre de la 2ª figura", d.Nombre2, v => d.Nombre2 = v, 2);
 
             Grupo("Parte trasera");
+            Toggle("Mostrar cuadro de texto", d.MostrarDescripcionTrasera, v => d.MostrarDescripcionTrasera = v);
             CampoTxt("Descripción", d.Descripcion, v => d.Descripcion = v, 5);
+            Nota("Si lo dejas vacío o apagas el cuadro de texto, la imagen trasera ocupa todo el ancho.");
+            Toggle("Cuadro semitransparente detrás de la imagen", d.CuadroImagenTrasera, v => d.CuadroImagenTrasera = v);
             CampoTxt("Texto inferior", d.TextoInferior, v => d.TextoInferior = v);
-            Toggle("Código de barras decorativo", d.MostrarCodigoBarras, v => d.MostrarCodigoBarras = v);
+            Toggle("Código de barras decorativo", d.MostrarCodigoBarras, v => { d.MostrarCodigoBarras = v; MostrarSeccion(seccion); });
+            if (d.MostrarCodigoBarras)
+            {
+                Toggle("Usar código QR en vez de código de barras", d.UsarQR, v => { d.UsarQR = v; MostrarSeccion(seccion); });
+                if (d.UsarQR)
+                {
+                    CampoTxt("Enlace o texto del QR", d.TextoQR, v => d.TextoQR = v);
+                    Nota("Pon tu Instagram, TikTok, tienda o un mensaje. Cualquier cámara lo puede escanear.");
+                }
+                else
+                    CampoTxt("Número del código de barras (vacío = automático)", d.CodigoBarrasTexto, v => d.CodigoBarrasTexto = v);
+            }
         }
 
         string ClaveMinis()
         {
             return string.Join("|", d.Nombre, d.Franquicia, d.Numero, d.Subtitulo, d.Insignia, d.AnchoMm, d.AltoMm, d.Ventana, d.VentArriba, d.VentAbajo, d.VentLados,
-                d.ImgPersonaje == null ? 0 : d.ImgPersonaje.Length, d.ImgLogo == null ? 0 : d.ImgLogo.Length, d.ImgFondo == null ? 0 : d.ImgFondo.Length, d.MostrarSticker);
+                d.ImgPersonaje == null ? 0 : d.ImgPersonaje.Length, d.ImgLogo == null ? 0 : d.ImgLogo.Length, d.ImgFondo == null ? 0 : d.ImgFondo.Length, d.MostrarSticker, d.PersonajeEnVentana);
         }
 
         void SecEstilos()
@@ -1011,20 +1027,27 @@ namespace CajasPop
             // ---- letra por lugar ----
             Grupo("Cambiar solo un lugar");
             Nota("Elige una letra distinta solo para ese texto. Los demás no cambian.");
+            string panelAnt = null;
             for (int i = 0; i < AjusteCapa.Lista.GetLength(0); i++)
             {
-                string id = AjusteCapa.Lista[i, 0];
+                string id = AjusteCapa.Lista[i, 0], panel = AjusteCapa.Lista[i, 1], tituloLugar = AjusteCapa.Lista[i, 2];
                 if (!AjusteCapa.EsTexto(id)) continue;
                 if (id.StartsWith("c.") && !d.Colgador) continue;
                 if (id == "f.nombre2" && d.VentanaPos != PosVentana.Doble) continue;
                 if (d.Producto == Producto.Blister && (id.StartsWith("l.") || id.StartsWith("a.") || id.StartsWith("b.") || id.StartsWith("c."))) continue;
-                BotonLetraLugar(id);
+                if (panel != panelAnt)
+                {
+                    panelAnt = panel;
+                    grupo.Controls.Add(new Rotulo(panel.ToUpper(), Tema.Semi(7.5f), Tema.AcentoHover, AnchoInterno, S(22)) { Margin = new Padding(S(2), S(6), 0, S(2)) });
+                }
+                BotonLetraLugar(id, tituloLugar);
             }
-            Boton("Volver todos a la letra general", "", () =>
-            {
-                foreach (AjusteCapa a in d.Capas.Values) a.Fuente = null;
-                Cambio(); MostrarSeccion(2);
-            });
+            if (d.Capas.Values.Any(a => a.Fuente != null))
+                Boton("Volver todos a la letra general", "", () =>
+                {
+                    foreach (AjusteCapa a in d.Capas.Values) a.Fuente = null;
+                    Cambio(); MostrarSeccion(2);
+                });
             Tipografia("Número", () => d.Estilo.FuenteNumero, v => d.Estilo.FuenteNumero = v, d.Numero, null, null, null, null);
             Tipografia("Insignia", () => d.Estilo.FuenteInsignia, v => d.Estilo.FuenteInsignia = v, d.Insignia, null, null, null, null);
 
@@ -1045,7 +1068,7 @@ namespace CajasPop
 
         void SecCaja()
         {
-            Cabecera("Tamaño y ventana", "Elige el tamaño de la caja. Medidas en cm.");
+            Cabecera("Tamaño y ventana", "Elige el tamaño de la caja. Medidas en mm.");
             bool blister = d.Producto == Producto.Blister;
             Grupo("Producto");
             Segmentado prod = new Segmentado(AnchoInterno, "Caja", "Blíster (tarjeta)") { Indice = (int)d.Producto };
@@ -1085,14 +1108,14 @@ namespace CajasPop
             if (!blister)
             {
                 Grupo("Calcular para mi figura");
-                Nota("Escribe cuánto mide tu figura y la app calcula la caja. Ancho y fondo son opcionales (0 = automático).");
-                Num("Alto de la figura", figAlto, 3, 60, 0.5f, 1, "cm", v => figAlto = v);
+                Nota("Escribe cuánto mide tu figura en mm y la app calcula la caja. Ancho y fondo son opcionales (0 = automático).");
+                Num("Alto de la figura", figAlto * 10f, 30, 600, 5, 0, "mm", v => figAlto = v / 10f);
                 FlowLayoutPanel fx = Fila();
                 int wf = (AnchoInterno - S(6)) / 2;
-                NumCampo na = new NumCampo(figAncho, 0, 50, 0.5f, 1, "cm") { Width = wf, Margin = new Padding(0, 0, S(6), 0) };
-                na.Cambiado += v => figAncho = v;
-                NumCampo nf = new NumCampo(figFondo, 0, 50, 0.5f, 1, "cm") { Width = wf, Margin = new Padding(0) };
-                nf.Cambiado += v => figFondo = v;
+                NumCampo na = new NumCampo(figAncho * 10f, 0, 500, 5, 0, "mm") { Width = wf, Margin = new Padding(0, 0, S(6), 0) };
+                na.Cambiado += v => figAncho = v / 10f;
+                NumCampo nf = new NumCampo(figFondo * 10f, 0, 500, 5, 0, "mm") { Width = wf, Margin = new Padding(0) };
+                nf.Cambiado += v => figFondo = v / 10f;
                 fx.Controls.Add(new Rotulo("Ancho", Tema.F(8.5f), Tema.Tenue, wf, S(22)) { Margin = new Padding(0, 0, S(6), S(2)) });
                 fx.Controls.Add(new Rotulo("Fondo", Tema.F(8.5f), Tema.Tenue, wf, S(22)) { Margin = new Padding(0, 0, 0, S(2)) });
                 fx.Controls.Add(na); fx.Controls.Add(nf);
@@ -1100,17 +1123,17 @@ namespace CajasPop
                 FlowLayoutPanel fb = Fila();
                 BotonEn(fb, "Proporción original", "", () => { d.AplicarTipoCaja(TipoCaja.ParaFigura(figAlto, figAncho, figFondo, false)); MostrarSeccion(3); Cambio(); }, wf).Primario = true;
                 BotonEn(fb, "Compacta", "", () => { d.AplicarTipoCaja(TipoCaja.ParaFigura(figAlto, figAncho, figFondo, true)); MostrarSeccion(3); Cambio(); }, wf);
-                Nota(string.Format("Original: {0:0.#} × {1:0.#} × {2:0.#} cm (se ve como una caja oficial).\nCompacta: {3:0.#} × {4:0.#} × {5:0.#} cm (menos cartón y papel).",
-                    orig.AnchoIn * 2.54f, orig.AltoIn * 2.54f, orig.FondoIn * 2.54f, comp.AnchoIn * 2.54f, comp.AltoIn * 2.54f, comp.FondoIn * 2.54f));
+                Nota(string.Format("Original: {0:0} × {1:0} × {2:0} mm (se ve como una caja oficial).\nCompacta: {3:0} × {4:0} × {5:0} mm (menos cartón y papel).",
+                    orig.AnchoIn * 25.4f, orig.AltoIn * 25.4f, orig.FondoIn * 25.4f, comp.AnchoIn * 25.4f, comp.AltoIn * 25.4f, comp.FondoIn * 25.4f));
             }
 
-            Grupo("Medidas (cm)");
+            Grupo("Medidas (mm)");
             Action personal = () => d.TipoCajaNombre = "Personalizada";
-            Num(blister ? "Ancho de la tarjeta" : "Ancho del frente", d.AnchoMm / 10, 2, 80, 0.5f, 1, "cm", v => { d.AnchoMm = v * 10; personal(); });
-            Num(blister ? "Alto de la tarjeta" : "Alto", d.AltoMm / 10, 2, 100, 0.5f, 1, "cm", v => { d.AltoMm = v * 10; personal(); });
-            if (!blister) Num("Fondo (profundidad)", d.FondoMm / 10, 1, 60, 0.5f, 1, "cm", v => { d.FondoMm = v * 10; personal(); });
+            Num(blister ? "Ancho de la tarjeta" : "Ancho del frente", d.AnchoMm, 20, 800, 1, 0, "mm", v => { d.AnchoMm = v; personal(); });
+            Num(blister ? "Alto de la tarjeta" : "Alto", d.AltoMm, 20, 1000, 1, 0, "mm", v => { d.AltoMm = v; personal(); });
+            if (!blister) Num("Fondo (profundidad)", d.FondoMm, 10, 600, 1, 0, "mm", v => { d.FondoMm = v; personal(); });
             Troquel tq = new Troquel(d);
-            Nota(string.Format("{0} desplegada: {1:0.0} × {2:0.0} cm", blister ? "Tarjeta" : "Caja", tq.AnchoTotal / 10, tq.AltoTotal / 10));
+            Nota(string.Format("{0} desplegada: {1:0} × {2:0} mm", blister ? "Tarjeta" : "Caja", tq.AnchoTotal, tq.AltoTotal));
 
             Grupo(blister ? "Burbuja" : "Ventana");
             if (!blister)
@@ -1177,26 +1200,66 @@ namespace CajasPop
             return d.Franquicia;
         }
 
-        /// Botón para elegir la letra de UN solo elemento
-        void BotonLetraLugar(string id)
+        /// Tarjeta compacta de 2 columnas para elegir la letra de UN solo elemento
+        void BotonLetraLugar(string id, string tituloLugar = null)
         {
             AjusteCapa ac;
             string propia = d.Capas.TryGetValue(id, out ac) ? ac.Fuente : null;
-            string texto = NombreCapa(id) + ":  " + (propia ?? LetraGeneral(id) + " (general)") + "   ›";
-            Btn b = new Btn(texto) { Fantasma = propia == null, Height = S(32), Font = Tema.F(8.5f) };
-            b.Pulsado += () =>
+            string fuenteActual = propia ?? LetraGeneral(id);
+            string etiquetaIzq = tituloLugar ?? NombreCapa(id);
+            bool tienePropia = propia != null;
+
+            FlowLayoutPanel fila = Fila();
+            fila.Margin = new Padding(0, S(3), 0, S(3));
+            int wBtn = tienePropia ? AnchoInterno - S(38) : AnchoInterno;
+
+            Panel card = new Panel { Width = wBtn, Height = S(36), Margin = new Padding(0), Cursor = Cursors.Hand, BackColor = Tema.Tarjeta };
+            bool hover = false;
+            card.MouseEnter += (s, e) => { hover = true; card.Invalidate(); };
+            card.MouseLeave += (s, e) => { hover = false; card.Invalidate(); };
+            card.Paint += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                RectangleF r = new RectangleF(0.5f, 0.5f, card.Width - 2, card.Height - 2);
+                Color bg = tienePropia ? (hover ? Color.FromArgb(62, Tema.Acento) : Color.FromArgb(42, Tema.Acento)) : (hover ? Tema.CampoHover : Tema.Campo);
+                Tema.Relleno(g, r, S(9), bg);
+                if (tienePropia || hover)
+                    using (GraphicsPath gp = Tema.Redondo(r, S(9)))
+                    using (Pen p = new Pen(tienePropia ? Tema.Acento : Tema.Borde, S(1.2f))) g.DrawPath(p, gp);
+
+                float pad = S(10), flechaW = S(16);
+                RectangleF rIzq = new RectangleF(pad, 0, card.Width * 0.48f - pad, card.Height);
+                using (SolidBrush bi = new SolidBrush(Tema.Texto))
+                using (StringFormat si = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                    g.DrawString(etiquetaIzq, Tema.F(8.5f), bi, rIzq, si);
+
+                string txtDer = fuenteActual + (tienePropia ? "" : " (general)");
+                RectangleF rDer = new RectangleF(card.Width * 0.48f, 0, card.Width * 0.52f - flechaW - S(4), card.Height);
+                using (Font fd = Fuentes.Crear(fuenteActual, S(9.2f), false, GraphicsUnit.Pixel))
+                using (SolidBrush bd = new SolidBrush(tienePropia ? Color.White : Tema.Tenue))
+                using (StringFormat sd = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                    g.DrawString(txtDer, fd, bd, rDer, sd);
+
+                using (SolidBrush bf = new SolidBrush(tienePropia ? Tema.AcentoHover : Tema.Tenue))
+                using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString("›", Tema.Semi(11f), bf, new RectangleF(card.Width - flechaW - S(4), 0, flechaW, card.Height), sf);
+            };
+            card.Click += (s, e) =>
             {
                 ElegirFuente("Letra solo para: " + NombreCapa(id), MuestraDe(id),
                     () => { AjusteCapa x; return d.Capas.TryGetValue(id, out x) && x.Fuente != null ? x.Fuente : LetraGeneral(id); },
                     v => d.Ajuste(id).Fuente = v);
                 MostrarSeccion(seccion);
             };
-            Agregar(b, 0);
-            if (propia != null)
+            fila.Controls.Add(card);
+            if (tienePropia)
             {
-                Btn r = new Btn("Usar la letra general en " + NombreCapa(id).ToLower(), "") { Fantasma = true, Height = S(28), Font = Tema.F(8f) };
-                r.Pulsado += () => { d.Ajuste(id).Fuente = null; Cambio(); MostrarSeccion(seccion); };
-                Agregar(r, 0);
+                Btn rst = new Btn("", "") { Width = S(34), Height = S(36), Fantasma = true, Margin = new Padding(S(4), 0, 0, 0) };
+                tips.SetToolTip(rst, "Volver a usar la letra general");
+                rst.Pulsado += () => { d.Ajuste(id).Fuente = null; Cambio(); MostrarSeccion(seccion); };
+                fila.Controls.Add(rst);
             }
         }
 
@@ -1322,27 +1385,44 @@ namespace CajasPop
             Grupo("Imprimir en 2 partes");
             Sel("Papel", Papel.Lista.Select(p => p.Nombre), papelSel, k => { papelSel = k; MostrarSeccion(5); RegenerarCache(); lienzo.Invalidate(); });
             Etq("Cómo dividir la caja");
-            Segmentado modoX = new Segmentado(AnchoInterno, "En 2 partes (dobleces)", "Mosaico") { Indice = Exportar.PorPartes ? 0 : 1 };
+            Segmentado modoX = new Segmentado(AnchoInterno, "Por partes (dobleces)", "Mosaico") { Indice = Exportar.PorPartes ? 0 : 1 };
             modoX.Cambiado += k => { Exportar.PorPartes = k == 0; MostrarSeccion(5); RegenerarCache(); lienzo.Invalidate(); };
             Agregar(modoX);
-            Nota("Toca \"Plano\" (arriba, en el centro) para ver por dónde se corta en 2, la pestaña para pegar, el fondo y la base.");
-            int np = Exportar.CuantasPartes(d, Papel.Lista[papelSel]);
-            if (np == 1) Nota("Cabe completa en una sola hoja.");
-            else if (np == 2) Nota("✓ Sale en 2 mitades, cortadas en la esquina de la caja, con su pestaña \"PEGAR AQUÍ\" para unirlas.");
+            Nota("Toca \"Plano\" (arriba, en el centro) para ver la división, la pestaña para pegar, el fondo y la base.");
+            if (Exportar.PorPartes)
+            {
+                int np = Exportar.CuantasPartes(d, Papel.Lista[papelSel]);
+                if (np == 1) Nota("Cabe completa en una sola hoja.");
+                else if (np == 2) Nota("✓ Sale en 2 mitades, cortadas en la esquina de la caja, con su pestaña \"PEGAR AQUÍ\" para unirlas.");
+                else
+                {
+                    Nota("⚠ Esta caja NO cabe en 2 mitades en este papel (saldría en " + (np == 0 ? "mosaico" : np + " partes") + ").\n" + Exportar.MedidaMaxDosMitades(d, Papel.Lista[papelSel]));
+                    TipoCaja fig = TipoCaja.Predeterminadas.FirstOrDefault(x => x.Nombre.Contains("compacta"));
+                    if (fig != null && d.TipoCajaNombre != fig.Nombre)
+                        Boton("Usar caja para figura de 120 mm (sale en 2 mitades)", "", () => { d.AplicarTipoCaja(fig); MostrarSeccion(5); Cambio(); });
+                }
+            }
             else
             {
-                Nota("⚠ Esta caja NO cabe en 2 mitades en este papel (saldría en " + (np == 0 ? "mosaico" : np + " partes") + ").\n" + Exportar.MedidaMaxDosMitades(d, Papel.Lista[papelSel]));
-                TipoCaja fig = TipoCaja.Predeterminadas.FirstOrDefault(x => x.Nombre.Contains("compacta"));
-                if (fig != null && d.TipoCajaNombre != fig.Nombre)
-                    Boton("Usar caja para figura de 12 cm (sale en 2 mitades)", "", () => { d.AplicarTipoCaja(fig); MostrarSeccion(5); Cambio(); });
+                Troquel tm = new Troquel(d);
+                RectangleF cm = new RectangleF(-d.SangradoMm, -d.SangradoMm, tm.AnchoTotal + 2 * d.SangradoMm, tm.AltoTotal + 2 * d.SangradoMm);
+                List<Hoja> hm = Exportar.Dividir(cm, Papel.Lista[papelSel].W, Papel.Lista[papelSel].H, 7f);
+                Nota(hm.Count == 1
+                    ? "Cabe completa en una sola hoja de este papel."
+                    : string.Format("Se imprime en mosaico: {0} hojas ({1} × {2}) en cuadrícula que se pegan siguiendo las guías azules.", hm.Count, hm[0].Columnas, hm[0].Filas));
             }
-            Boton("Ver cómo sale en 2 partes", "", () => VerHojas(d), true);
+            Boton(Exportar.PorPartes ? "Ver cómo sale en 2 partes" : "Ver hojas del mosaico", "", () => VerHojas(d), true);
             Toggle("Fondo aparte (pieza que se pega por dentro)", d.FondoAparte, v => { d.FondoAparte = v; Cambio(); MostrarSeccion(5); });
             Toggle("Base que sujeta al muñeco", d.BaseSujetadora, v => { d.BaseSujetadora = v; Cambio(); MostrarSeccion(5); });
             if (d.BaseSujetadora)
             {
-                Num("Ancho de la base del muñeco (0 = automático)", d.BaseMunecoMm / 10, 0, 20, 0.1f, 1, "cm", v => { d.BaseMunecoMm = v * 10; Cambio(); });
-                Nota("La base es un escalón con un hueco: el muñeco se encaja ahí y ya no se mueve. Mide el pie o la base de tu figura y ponle ese ancho.");
+                Sel("Forma del hueco", new[] { "Círculo", "Óvalo", "Rectángulo" }, (int)d.BaseForma, k => { d.BaseForma = (FormaHuecoBase)k; Cambio(); MostrarSeccion(5); });
+                Num(d.BaseForma == FormaHuecoBase.Circulo ? "Diámetro del hueco (0 = automático)" : "Ancho del hueco (0 = automático)", d.BaseMunecoMm, 0, 200, 1, 0, "mm", v => { d.BaseMunecoMm = v; Cambio(); });
+                if (d.BaseForma != FormaHuecoBase.Circulo)
+                    Num("Fondo / largo del hueco (0 = automático)", d.BaseLargoMm, 0, 200, 1, 0, "mm", v => { d.BaseLargoMm = v; Cambio(); });
+                Toggle("Decorar la base con el estilo de la caja", d.BaseDecorada, v => d.BaseDecorada = v);
+                BloqueImagen("Escenario interno detrás de la figura", "Opcional. Se imprime en la pared de la base y se ve detrás de la figura a través del acetato.", () => d.ImgEscenarioBase, b => d.ImgEscenarioBase = b);
+                Nota("La base es un escalón con un hueco: el muñeco se encaja ahí y ya no se mueve. Mide el pie o la base de tu figura y ponle ese tamaño.");
             }
 
             // ---- diseño del número ----
@@ -1498,18 +1578,79 @@ namespace CajasPop
             Nota("Necesita una imagen del personaje (sección Imágenes).");
 
             Grupo("Parte trasera");
-            Toggle("\"Colecciónalos todos\" con el lote", d.ColeccionTrasera, v => d.ColeccionTrasera = v);
+            Toggle("\"Colecciónalos todos\" con el lote", d.ColeccionTrasera, v =>
+            {
+                d.ColeccionTrasera = v;
+                if (v && d.Lote.Count == 0) SubirFotosColeccion();
+                MostrarSeccion(seccion);
+            });
+            if (d.ColeccionTrasera)
+            {
+                Nota("Muestra hasta 6 personajes del lote en la trasera.");
+                foreach (FilaLote fl in d.Lote.ToList())
+                {
+                    FilaLote item = fl;
+                    FlowLayoutPanel fc = Fila();
+                    int wNum = S(52), wBtn = S(34), wGap = S(6);
+                    int wNom = AnchoInterno - wNum - wBtn * 2 - wGap * 3;
+                    Campo cNom = new Campo(item.Nombre) { Width = wNom, Height = S(34), Marca = "Nombre", Margin = new Padding(0, 0, wGap, S(4)) };
+                    cNom.Caja.TextChanged += (s, e) => { item.Nombre = cNom.Valor; Cambio(); };
+                    Campo cNum = new Campo(item.Numero) { Width = wNum, Height = S(34), Marca = "Nº", Margin = new Padding(0, 0, wGap, S(4)) };
+                    cNum.Caja.TextChanged += (s, e) => { item.Numero = cNum.Valor; Cambio(); };
+                    Btn bImg = new Btn("", string.IsNullOrEmpty(item.Imagen) ? "" : "") { Width = wBtn, Height = S(34), Fantasma = string.IsNullOrEmpty(item.Imagen), Margin = new Padding(0, 0, wGap, S(4)) };
+                    tips.SetToolTip(bImg, string.IsNullOrEmpty(item.Imagen) ? "Subir foto" : item.Imagen);
+                    bImg.Pulsado += () =>
+                    {
+                        using (OpenFileDialog o = new OpenFileDialog { Filter = "Imágenes|*.png;*.jpg;*.jpeg;*.bmp" })
+                            if (o.ShowDialog(this) == DialogResult.OK) { item.Imagen = o.FileName; item.ImagenBytes = LeerBytesSeguro(o.FileName); Cambio(); MostrarSeccion(seccion); }
+                    };
+                    Btn bDel = new Btn("", "") { Width = wBtn, Height = S(34), Fantasma = true, Margin = new Padding(0, 0, 0, S(4)) };
+                    bDel.Pulsado += () => { d.Lote.Remove(item); Cambio(); MostrarSeccion(seccion); };
+                    fc.Controls.Add(cNom); fc.Controls.Add(cNum); fc.Controls.Add(bImg); fc.Controls.Add(bDel);
+                }
+                Boton("Subir fotos de otros personajes", "", () => { SubirFotosColeccion(); MostrarSeccion(seccion); }, true);
+                Boton("Abrir lista completa (Lote)   ›", null, () => MostrarSeccion(6));
+            }
             Toggle("Ícono de advertencia 0-3 años", d.IconoAdvertencia, v => d.IconoAdvertencia = v);
-            Toggle("Código de barras decorativo", d.MostrarCodigoBarras, v => d.MostrarCodigoBarras = v);
+            Toggle("Código de barras decorativo", d.MostrarCodigoBarras, v => { d.MostrarCodigoBarras = v; MostrarSeccion(seccion); });
+            if (d.MostrarCodigoBarras)
+            {
+                Toggle("Usar código QR en vez de código de barras", d.UsarQR, v => { d.UsarQR = v; MostrarSeccion(seccion); });
+                if (d.UsarQR)
+                {
+                    CampoTxt("Enlace o texto del QR", d.TextoQR, v => d.TextoQR = v);
+                    Nota("Pon tu Instagram, TikTok, tienda o un mensaje. Cualquier cámara lo puede escanear.");
+                }
+                else
+                    CampoTxt("Número del código de barras (vacío = automático)", d.CodigoBarrasTexto, v => d.CodigoBarrasTexto = v);
+            }
+        }
+
+        static byte[] LeerBytesSeguro(string ruta) { try { return string.IsNullOrEmpty(ruta) || !File.Exists(ruta) ? null : File.ReadAllBytes(ruta); } catch { return null; } }
+
+        void SubirFotosColeccion()
+        {
+            using (OpenFileDialog o = new OpenFileDialog { Title = "Elige las fotos de los otros personajes (puedes elegir varias)", Filter = "Imágenes|*.png;*.jpg;*.jpeg;*.bmp", Multiselect = true })
+            {
+                if (o.ShowDialog(this) != DialogResult.OK) return;
+                int n = d.Lote.Count + 1;
+                foreach (string archivo in o.FileNames)
+                {
+                    d.Lote.Add(new FilaLote { Nombre = Path.GetFileNameWithoutExtension(archivo), Numero = n.ToString("00"), Imagen = archivo, ImagenBytes = LeerBytesSeguro(archivo) });
+                    n++;
+                }
+                Cambio();
+            }
         }
 
         void SecImagenes()
         {
             Cabecera("Imágenes", "PNG con fondo transparente se ve mejor.");
-            BloqueImagen("Personaje", "Aparece en la ventana, los lados y atrás.", () => d.ImgPersonaje, b => { d.ImgPersonaje = b; originalPj = null; });
+            BloqueImagen("Personaje", "Aparece en los lados y atrás (en la ventana frontal va el acetato).", () => d.ImgPersonaje, b => { d.ImgPersonaje = b; originalPj = null; });
             Slider("Tamaño", d.PersonajeEscala * 100, 20, 200, "%", v => d.PersonajeEscala = v / 100);
             Slider("Posición vertical", d.PersonajeY * 100 + 50, 0, 100, "", v => d.PersonajeY = (v - 50) / 100);
             Toggle("Mostrar en los lados", d.PersonajeEnLados, v => d.PersonajeEnLados = v);
+            Toggle("Mostrar en la ventana frontal (solo vista previa)", d.PersonajeEnVentana, v => d.PersonajeEnVentana = v);
 
             Grupo("Quitar fondo");
             Nota("Borra el fondo liso (blanco o de un color) que rodea al personaje. Sube la tolerancia si quedan restos.");
@@ -1538,7 +1679,7 @@ namespace CajasPop
             Toggle("Borde blanco alrededor del personaje", d.BordeBlanco, v => d.BordeBlanco = v);
             Slider("Grosor del borde", d.BordeGrosor * 100, 1, 8, "%", v => d.BordeGrosor = v / 100);
             Nota("Funciona con imágenes sin fondo (PNG transparente o después de \"Quitar fondo\").");
-            Num("Alto del sticker del personaje", d.StickerPjCm, 2, 25, 0.5f, 1, "cm", v => d.StickerPjCm = v);
+            Num("Alto del sticker del personaje", d.StickerPjCm * 10, 20, 250, 5, 0, "mm", v => d.StickerPjCm = v / 10);
             FlowLayoutPanel fs = Fila();
             BotonEn(fs, "Sticker PNG", "", () => ExportarArchivo("PNG transparente|*.png", " - sticker personaje.png", r => Exportar.StickerPersonaje(d, r)), wb);
             BotonEn(fs, "Hoja de stickers", "", () => ExportarArchivo("PDF|*.pdf", " - stickers personaje.pdf", r => Exportar.StickerPersonaje(d, r)), wb);
@@ -1548,6 +1689,8 @@ namespace CajasPop
             if (d.VentanaPos == PosVentana.Doble && d.Producto == Producto.Caja)
                 BloqueImagen("Personaje 2 (segunda ventana)", "Si no eliges una, se repite el personaje 1.", () => d.ImgPersonaje2, b => d.ImgPersonaje2 = b);
             BloqueImagen("Arte de los lados", "Opcional. Reemplaza al personaje en los lados.", () => d.ImgLateral, b => d.ImgLateral = b);
+            BloqueImagen("Imagen de la parte trasera", "Opcional. Va en la zona central trasera (sin texto ocupa todo el ancho). Si no eliges una, usa la de los lados o el personaje.", () => d.ImgTrasera, b => d.ImgTrasera = b);
+            Toggle("Cuadro semitransparente detrás de la imagen", d.CuadroImagenTrasera, v => d.CuadroImagenTrasera = v);
             BloqueImagen("Logo de la franquicia", "Reemplaza el texto de la franquicia.", () => d.ImgLogo, b => d.ImgLogo = b);
             BloqueImagen("Fondo propio (toda la caja)", "Reemplaza el patrón de fondo en todos los paneles.", () => d.ImgFondo, b => d.ImgFondo = b);
             BloqueImagen("Fondo solo del frente", "Tiene prioridad sobre el fondo general.", () => d.ImgFondoFrente, b => d.ImgFondoFrente = b);
@@ -1638,7 +1781,7 @@ namespace CajasPop
             {
                 Campo x = new Campo(valor) { Width = w, Height = S(34), Marca = marca, Margin = new Padding(0, 0, S(6), S(6)) };
                 x.Caja.BackColor = Tema.CampoHover;
-                x.Caja.TextChanged += (s, e) => set(x.Valor);
+                x.Caja.TextChanged += (s, e) => { set(x.Valor); if (d.ColeccionTrasera) Cambio(); };
                 x.Paint += (s, e) => Tema.Relleno(e.Graphics, new RectangleF(0.5f, 0.5f, x.Width - 2, x.Height - 2), S(8), Tema.CampoHover);
                 fila.Controls.Add(x);
                 return x;
@@ -1650,10 +1793,10 @@ namespace CajasPop
             img.Pulsado += () =>
             {
                 using (OpenFileDialog o = new OpenFileDialog { Filter = "Imágenes|*.png;*.jpg;*.jpeg;*.bmp" })
-                    if (o.ShowDialog(this) == DialogResult.OK) { fl.Imagen = o.FileName; img.Icono = ""; img.Fantasma = false; img.Invalidate(); }
+                    if (o.ShowDialog(this) == DialogResult.OK) { fl.Imagen = o.FileName; fl.ImagenBytes = LeerBytesSeguro(o.FileName); img.Icono = ""; img.Fantasma = false; img.Invalidate(); if (d.ColeccionTrasera) Cambio(); }
             };
             Btn borrar = new Btn("", "") { Width = S(34), Height = S(34), Fantasma = true, Margin = new Padding(0, 0, 0, S(6)) };
-            borrar.Pulsado += () => { d.Lote.Remove(fl); MostrarSeccion(6); };
+            borrar.Pulsado += () => { d.Lote.Remove(fl); if (d.ColeccionTrasera) Cambio(); MostrarSeccion(6); };
             fila.Controls.Add(img); fila.Controls.Add(borrar);
             int w3 = (ancho - S(12)) / 3;
             c("Franquicia", fl.Franquicia, w3 + S(20), v => fl.Franquicia = v);
@@ -1736,7 +1879,7 @@ namespace CajasPop
                     Nota("Esta caja es muy grande para salir en 2 mitades en este papel." + (mejor != null ? " Cabría en 2 en: " + mejor + "." : ""));
                     TipoCaja fig = TipoCaja.Predeterminadas.FirstOrDefault(x => x.Nombre.Contains("compacta"));
                     if (fig != null && d.TipoCajaNombre != fig.Nombre)
-                        Boton("Usar caja para figura de 12 cm (sale en 2 mitades)", "", () =>
+                        Boton("Usar caja para figura de 120 mm (sale en 2 mitades)", "", () =>
                         {
                             d.AplicarTipoCaja(fig);
                             MostrarSeccion(7); Cambio();
@@ -1923,8 +2066,13 @@ namespace CajasPop
             Papel p = Papel.Lista[papelSel];
             Diseno malo = l.FirstOrDefault(x => Exportar.CuantasPartes(x, p) > 2 || Exportar.CuantasPartes(x, p) == 0);
             if (malo == null) return true;
-            return Confirmar("\"" + malo.Nombre + "\" no cabe en 2 mitades en " + p.Nombre + ".\n\n" + Exportar.MedidaMaxDosMitades(malo, p) +
-                "\n\nPara tus figuras de 12 cm usa la caja \"Figura 12 cm (compacta)\".\n\n¿Seguir de todos modos (saldrá en más partes)?");
+            int np = Exportar.CuantasPartes(malo, p);
+            if (np > 2)
+            {
+                string sug = (malo.TipoCajaNombre ?? "").Contains("compacta") ? "" : "\n\nPara figuras de 120 mm cabe en 2 mitades usando \"Figura 120 mm (compacta)\".";
+                return Confirmar("\"" + malo.Nombre + "\" saldrá en " + np + " partes cortadas por los dobleces en " + p.Nombre + " (para que al unirlas no se noten las marcas)." + sug + "\n\n¿Continuar?");
+            }
+            return Confirmar("\"" + malo.Nombre + "\" es más grande que una hoja de " + p.Nombre + " por panel y usará mosaico.\n\n" + Exportar.MedidaMaxDosMitades(malo, p) + "\n\n¿Seguir de todos modos?");
         }
 
         void Imprimir(List<Diseno> l, bool vista)
@@ -1933,6 +2081,11 @@ namespace CajasPop
             try
             {
                 PrintDocument doc = Exportar.Documento(l, lineasPdf);
+                Papel pap = Papel.Lista[papelSel];
+                int w100 = (int)Math.Round(pap.W / 0.254f), h100 = (int)Math.Round(pap.H / 0.254f);
+                PaperSize encontrado = doc.PrinterSettings.PaperSizes.Cast<PaperSize>().FirstOrDefault(p => Math.Abs(p.Width - w100) <= 15 && Math.Abs(p.Height - h100) <= 15);
+                doc.DefaultPageSettings.PaperSize = encontrado ?? new PaperSize(pap.Nombre, w100, h100);
+                doc.DefaultPageSettings.Landscape = false;
                 if (vista)
                 {
                     using (PrintPreviewDialog pv = new PrintPreviewDialog { Document = doc, Width = S(1000), Height = S(800) }) pv.ShowDialog(this);
@@ -2047,7 +2200,7 @@ namespace CajasPop
         const float SeparacionExtras = 25f;
 
         /// en el plano se muestra cómo queda dividida (2 mitades + fondo + base) cuando se imprime por partes
-        bool VerDivision() { return Exportar.PorPartes && d.Producto != Producto.Blister; }
+        bool VerDivision() { return d.Producto != Producto.Blister; }
 
         /// ancho y alto (mm) de lo que se ve en el plano: la caja y, a la derecha, las piezas extra
         SizeF TamVista(Troquel t)
@@ -2079,45 +2232,93 @@ namespace CajasPop
             return Math.Max(0.05f, s * zoomPlano);
         }
 
-        /// Dibuja encima del plano por dónde se corta en 2, la pestaña para pegar y las piezas extra
+        /// Dibuja encima del plano la división (por partes o mosaico) y las piezas extra
         void PintarDivision(Graphics g, Troquel t, float x, float y, float s)
         {
             Papel papel = Papel.Lista[papelSel];
-            Diseno dv = Exportar.ParaDosPartes(d, papel.W, papel.H);
-            List<Exportar.Parte> partes = Exportar.Partes(dv, new Troquel(dv), papel.W, papel.H, Exportar.MargenCasa);
             Func<PointF, PointF> m = q => new PointF(x + q.X * s, y + q.Y * s);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Color corte = Color.FromArgb(255, 64, 129);
-            if (partes != null && partes.Count > 1)
+            if (Exportar.PorPartes)
             {
-                foreach (Exportar.Parte p in partes)
+                Diseno dv = Exportar.ParaDosPartes(d, papel.W, papel.H);
+                List<Exportar.Parte> partes = Exportar.Partes(dv, new Troquel(dv), papel.W, papel.H, Exportar.MargenCasa);
+                Color corte = Color.FromArgb(255, 64, 129);
+                if (partes != null && partes.Count > 1)
                 {
-                    if (p.Pestana)
+                    float x0Base = d.Producto == Producto.Blister ? 0f : t.a0;
+                    foreach (Exportar.Parte p in partes)
                     {
-                        PointF[] tab = p.Pestanita().Select(m).ToArray();
-                        using (SolidBrush b = new SolidBrush(Color.FromArgb(150, corte))) g.FillPolygon(b, tab);
-                        using (Pen pn = new Pen(corte, S(1.5f))) g.DrawPolygon(pn, tab);
+                        if (p.Pestana)
+                        {
+                            PointF[] tab = p.Pestanita().Select(m).ToArray();
+                            using (SolidBrush b = new SolidBrush(Color.FromArgb(150, corte))) g.FillPolygon(b, tab);
+                            using (Pen pn = new Pen(corte, S(1.5f))) g.DrawPolygon(pn, tab);
+                        }
+                        if (p.PestanaInf)
+                        {
+                            PointF[] tab = p.PestanitaInf().Select(m).ToArray();
+                            using (SolidBrush b = new SolidBrush(Color.FromArgb(150, corte))) g.FillPolygon(b, tab);
+                            using (Pen pn = new Pen(corte, S(1.5f))) g.DrawPolygon(pn, tab);
+                        }
+                        if (p.PestanaSup)
+                        {
+                            PointF[] tab = p.PestanitaSup().Select(m).ToArray();
+                            using (SolidBrush b = new SolidBrush(Color.FromArgb(150, corte))) g.FillPolygon(b, tab);
+                            using (Pen pn = new Pen(corte, S(1.5f))) g.DrawPolygon(pn, tab);
+                        }
+                        if (p.Corte > x0Base + 0.05f && !p.PestanaInf && !p.PestanaSup)
+                        {
+                            PointF a = m(new PointF(p.Corte, p.Ys)), b2 = m(new PointF(p.Corte, p.Ye));
+                            using (Pen pn = new Pen(corte, S(3f)) { DashPattern = new[] { 3f, 2f } }) g.DrawLine(pn, a, b2);
+                            Pastilla(g, partes.Count == 2 ? "✂ aquí se separa en 2" : "✂ corte en doblez", new PointF(a.X, a.Y - S(38)), true);
+                        }
+                        if (p.CorteSup)
+                        {
+                            PointF a = m(new PointF(p.Corte, p.B0)), b2 = m(new PointF(p.Doblez, p.B0));
+                            using (Pen pn = new Pen(corte, S(3f)) { DashPattern = new[] { 3f, 2f } }) g.DrawLine(pn, a, b2);
+                        }
+                        if (p.CorteInf)
+                        {
+                            PointF a = m(new PointF(p.Corte, p.B1)), b2 = m(new PointF(p.Doblez, p.B1));
+                            using (Pen pn = new Pen(corte, S(3f)) { DashPattern = new[] { 3f, 2f } }) g.DrawLine(pn, a, b2);
+                        }
+                        float cx = (Math.Max(p.Xs, p.Corte > x0Base + 0.05f ? p.Corte : p.Xs) + Math.Min(p.Xe, p.Pestana ? p.Doblez : p.Xe)) / 2;
+                        float cy = p.PestanaInf ? p.B0 - 12 : (p.PestanaSup ? p.B1 + 12 : t.b1);
+                        PointF c = m(new PointF(cx, cy));
+                        Pastilla(g, (partes.Count == 2 ? "MITAD " : "PARTE ") + p.Indice, new PointF(c.X, c.Y + (p.PestanaInf || p.PestanaSup ? 0 : S(10))), true);
                     }
-                    if (p.Indice > 1)
+                    Exportar.Parte pv = partes.FirstOrDefault(z => z.Pestana);
+                    if (pv != null)
                     {
-                        PointF a = m(new PointF(p.Corte, p.Ys)), b2 = m(new PointF(p.Corte, p.Ye));
-                        using (Pen pn = new Pen(corte, S(3f)) { DashPattern = new[] { 3f, 2f } }) g.DrawLine(pn, a, b2);
-                        Pastilla(g, "✂ aquí se separa en 2", new PointF(a.X, a.Y - S(38)), true);
+                        PointF ta = m(new PointF(pv.Doblez + Exportar.AnchoPestana / 2, (t.b0 + t.b1) / 2));
+                        Pastilla(g, "PEGAR AQUÍ", new PointF(ta.X + S(10), ta.Y), false);
                     }
-                    float cx = (Math.Max(p.Xs, p.Indice > 1 ? p.Corte : p.Xs) + Math.Min(p.Xe, p.Pestana ? p.Doblez : p.Xe)) / 2;
-                    PointF c = m(new PointF(cx, t.b1));
-                    Pastilla(g, (partes.Count == 2 ? "MITAD " : "PARTE ") + p.Indice, new PointF(c.X, c.Y + S(10)), true);
                 }
-                PointF ta = m(new PointF(partes[0].Doblez + Exportar.AnchoPestana / 2, (t.b0 + t.b1) / 2));
-                Pastilla(g, "PEGAR AQUÍ", new PointF(ta.X + S(10), ta.Y), false);
+            }
+            else
+            {
+                RectangleF cont = new RectangleF(-d.SangradoMm, -d.SangradoMm, t.AnchoTotal + 2 * d.SangradoMm, t.AltoTotal + 2 * d.SangradoMm);
+                List<Hoja> hojas = Exportar.Dividir(cont, papel.W, papel.H, 7f);
+                if (hojas.Count > 1)
+                {
+                    Color azul = Color.FromArgb(66, 165, 245);
+                    int idx = 1;
+                    using (Pen pn = new Pen(azul, S(2f)) { DashPattern = new[] { 4f, 3f } })
+                        foreach (Hoja h in hojas)
+                        {
+                            PointF p1 = m(h.Region.Location);
+                            g.DrawRectangle(pn, p1.X, p1.Y, h.Region.Width * s, h.Region.Height * s);
+                            Pastilla(g, "HOJA " + (idx++), new PointF(p1.X + S(8), p1.Y + S(8)), false);
+                        }
+                }
             }
             if (extrasVista != null)
             {
-                float ey = 0;
+                float ey = 0, mg = Exportar.MargenPieza;
                 foreach (KeyValuePair<Exportar.PiezaExtra, Bitmap> kv in extrasVista)
                 {
                     PointF o = m(new PointF(t.AnchoTotal + SeparacionExtras, ey));
-                    g.DrawImage(kv.Value, o.X, o.Y, kv.Key.W * s, kv.Key.H * s);
+                    g.DrawImage(kv.Value, o.X - mg * s, o.Y - mg * s, (kv.Key.W + 2 * mg) * s, (kv.Key.H + 2 * mg) * s);
                     Pastilla(g, kv.Key.Arte.IsEmpty ? "BASE (sujeta al muñeco)" : "FONDO (va aparte)", new PointF(o.X, o.Y - S(34)), false);
                     ey += kv.Key.H + SeparacionExtras;
                 }
@@ -2262,7 +2463,7 @@ namespace CajasPop
                 Pistas(g, r, "Clic en un texto o imagen para moverlo · rueda = zoom · arrastra el fondo para mover la vista");
             }
             // información de la caja
-            string info = string.Format("{0}   {1:0.#} × {2:0.#} × {3:0.#} cm", d.TipoCajaNombre, d.AnchoMm / 10, d.AltoMm / 10, d.FondoMm / 10);
+            string info = string.Format("{0}   {1:0} × {2:0} × {3:0} mm", d.TipoCajaNombre, d.AnchoMm, d.AltoMm, d.FondoMm);
             Pastilla(g, info, new PointF(S(20), S(18)), false);
             if (toast != null)
             {

@@ -99,6 +99,7 @@ namespace CajasPop
 
         public static Image Personaje(Diseno d) { return Procesar(d.ImgPersonaje, d); }
         public static Image Lateral(Diseno d) { return Procesar(d.ImgLateral, d); }
+        public static Image Trasera(Diseno d) { return Procesar(d.ImgTrasera, d); }
 
         static Image Procesar(byte[] b, Diseno d)
         {
@@ -129,7 +130,6 @@ namespace CajasPop
             int W = w + 2 * m, H = h + 2 * m;
 
             float[] dist;
-            string dummy = null;
             if (!cacheDist.TryGetValue(img, out dist) || dist.Length != W * H)
             {
                 // alfa de la imagen reducida
@@ -178,7 +178,6 @@ namespace CajasPop
                 if (cacheDist.Count > 4) cacheDist.Clear();
                 cacheDist[img] = dist;
             }
-            if (dummy != null) return null;
 
             // contorno blanco con borde suave
             Bitmap res = new Bitmap(W, H, PixelFormat.Format32bppPArgb);
@@ -358,7 +357,7 @@ namespace CajasPop
             g.Restore(inicio);
         }
 
-        static void Fondo(Graphics g, Diseno d, RectangleF r, int sem, byte[] propio = null)
+        public static void Fondo(Graphics g, Diseno d, RectangleF r, int sem, byte[] propio = null)
         {
             if (r.Width <= 0 || r.Height <= 0) return;
             GraphicsState st = g.Save();
@@ -787,7 +786,7 @@ namespace CajasPop
             RectangleF f = t.Frente;
             float u = f.Width / 100f;
             bool hay = t.VentanaPts != null;
-            Image pj1 = Personaje(d), pj2 = Img(d.ImgPersonaje2) ?? pj1;
+            Image pj1 = Personaje(d), pj2 = Procesar(d.ImgPersonaje2, d) ?? pj1;
             var ventanas = new[]
             {
                 Tuple.Create(t.Ventana, t.VentanaPts, pj1, "f.personaje", d.Nombre, "f.nombre"),
@@ -803,7 +802,7 @@ namespace CajasPop
                         g.SetClip(vp, CombineMode.Intersect);
                         using (LinearGradientBrush lg = new LinearGradientBrush(RectangleF.Inflate(vn.Item1, 0, 1), Color.FromArgb(238, 238, 243), Color.FromArgb(172, 177, 188), 90f))
                             g.FillRectangle(lg, vn.Item1);
-                        if (vn.Item3 != null && Capa(g, d, vn.Item4, ref zp)) DibujarContener(g, vn.Item3, zp, d.PersonajeEscala, d.PersonajeY);
+                        if (d.PersonajeEnVentana && vn.Item3 != null && Capa(g, d, vn.Item4, ref zp)) DibujarContener(g, vn.Item3, zp, d.PersonajeEscala, d.PersonajeY);
                         using (SolidBrush br = new SolidBrush(Color.FromArgb(45, 255, 255, 255)))
                             g.FillPolygon(br, new[] { new PointF(vn.Item1.Left, vn.Item1.Top), new PointF(vn.Item1.Left + vn.Item1.Width * 0.4f, vn.Item1.Top), new PointF(vn.Item1.Left, vn.Item1.Top + vn.Item1.Height * 0.5f) });
                         g.Restore(st);
@@ -919,7 +918,7 @@ namespace CajasPop
                             if (vf.Left > v.Left + 0.5f) g.FillRectangle(sb, RectangleF.FromLTRB(v.Left, v.Top, vf.Left, v.Bottom));
                         }
                     RectangleF zp = RectangleF.Inflate(vf.Width > 1 ? vf : v, -vf.Width * 0.04f, -vf.Height * 0.03f);
-                    if (pj != null && vf.Width > 1 && Capa(g, d, "f.personaje", ref zp))
+                    if (d.PersonajeEnVentana && pj != null && vf.Width > 1 && Capa(g, d, "f.personaje", ref zp))
                     {
                         g.IntersectClip(vf);
                         DibujarContener(g, pj, zp, d.PersonajeEscala, d.PersonajeY);
@@ -1064,69 +1063,73 @@ namespace CajasPop
         static void PanelTrasero(Graphics g, Diseno d, RectangleF r)
         {
             float u = r.Width / 100f;
-            RectangleF ri = new RectangleF(r.X + u * 4, r.Y + u * 4, u * 24, u * 13);
+            float uv = Math.Min(u, r.Height / 140f);
+            RectangleF ri = new RectangleF(r.X + u * 4, r.Y + uv * 4, u * 24, uv * 13);
             if (Capa(g, d, "t.insignia", ref ri)) Insignia(g, d, ri);
-            RectangleF rf = new RectangleF(r.X + u * 30, r.Y + u * 3, u * 66, u * 15);
+            RectangleF rf = new RectangleF(r.X + u * 30, r.Y + uv * 3, u * 66, uv * 15);
             if (Capa(g, d, "t.franquicia", ref rf)) Franquicia(g, d, rf);
-            RectangleF rb = new RectangleF(r.X + u * 6, r.Y + u * 22, u * 88, u * 18);
+            RectangleF rb = new RectangleF(r.X + u * 6, r.Y + uv * 22, u * 88, uv * 18);
             if (Capa(g, d, "t.nombre", ref rb)) BandaNombre(g, d, rb, true);
 
-            float altoZona = d.ColeccionTrasera ? r.Height * 0.3f : r.Height * 0.42f;
-            Image img = Lateral(d) ?? Personaje(d);
-            RectangleF zi = new RectangleF(r.X + u * 6, r.Y + u * 44, u * 40, altoZona);
-            float colY = zi.Bottom + u * 3;
+            float py = r.Bottom - r.Height * 0.2f;
+            float zonaTop = r.Y + uv * 44;
+            float colH = r.Height * 0.14f;
+            float limiteBajo = d.ColeccionTrasera ? py - colH - uv * 5 : py - uv * 3;
+            float altoZona = Math.Max(uv * 10, Math.Min(d.ColeccionTrasera ? r.Height * 0.3f : r.Height * 0.42f, limiteBajo - zonaTop));
+            Image img = Trasera(d) ?? Lateral(d) ?? Personaje(d);
+            AjusteCapa ad;
+            bool descVisible = d.Capas == null || !d.Capas.TryGetValue("t.descripcion", out ad) || ad.Visible;
+            bool hayTexto = d.MostrarDescripcionTrasera && !string.IsNullOrWhiteSpace(d.Descripcion) && descVisible;
+            RectangleF zi = new RectangleF(r.X + u * 6, zonaTop, hayTexto ? u * 40 : u * 88, altoZona);
+            float colY = zi.Bottom + uv * 3;
             if (Capa(g, d, "t.imagen", ref zi))
             {
-                Caja(g, zi, u * 3, Color.FromArgb(38, 255, 255, 255));
-                if (img != null) DibujarContener(g, img, RectangleF.Inflate(zi, -u * 2, -u * 2), 1, 0, true);
+                if (d.CuadroImagenTrasera) Caja(g, zi, uv * 3, Color.FromArgb(38, 255, 255, 255));
+                if (img != null) DibujarContener(g, img, d.CuadroImagenTrasera ? RectangleF.Inflate(zi, -uv * 2, -uv * 2) : zi, 1, 0, true);
             }
 
-            RectangleF zt = new RectangleF(r.X + u * 50, r.Y + u * 44, u * 44, altoZona);
-            if (Capa(g, d, "t.descripcion", ref zt))
+            RectangleF zt = new RectangleF(r.X + u * 50, zonaTop, u * 44, altoZona);
+            if (hayTexto && Capa(g, d, "t.descripcion", ref zt))
             {
-                Caja(g, zt, u * 3, Color.FromArgb(245, 255, 255, 255));
-                if (!string.IsNullOrEmpty(d.Descripcion))
+                Caja(g, zt, uv * 3, Color.FromArgb(245, 255, 255, 255));
+                RectangleF tr = RectangleF.Inflate(zt, -uv * 3, -uv * 3);
+                float tam = uv * 4.2f;
+                using (StringFormat sf = new StringFormat())
                 {
-                    RectangleF tr = RectangleF.Inflate(zt, -u * 3, -u * 3);
-                    float tam = u * 4.2f;
-                    using (StringFormat sf = new StringFormat())
+                    for (int i = 0; i < 14; i++)
                     {
-                        for (int i = 0; i < 14; i++)
-                        {
-                            using (Font f = Fuentes.Crear("Nunito", tam, false, GraphicsUnit.World))
-                                if (g.MeasureString(d.Descripcion, f, new SizeF(tr.Width, 100000), sf).Height <= tr.Height) break;
-                            tam *= 0.88f;
-                        }
                         using (Font f = Fuentes.Crear("Nunito", tam, false, GraphicsUnit.World))
-                        using (SolidBrush b = new SolidBrush(Color.FromArgb(30, 30, 30)))
-                            g.DrawString(d.Descripcion, f, b, tr, sf);
+                            if (g.MeasureString(d.Descripcion, f, new SizeF(tr.Width, 100000), sf).Height <= tr.Height) break;
+                        tam *= 0.88f;
                     }
+                    using (Font f = Fuentes.Crear("Nunito", tam, false, GraphicsUnit.World))
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(30, 30, 30)))
+                        g.DrawString(d.Descripcion, f, b, tr, sf);
                 }
             }
 
-            RectangleF rcol = new RectangleF(r.X + u * 6, colY, u * 88, r.Height * 0.14f);
+            RectangleF rcol = new RectangleF(r.X + u * 6, colY, u * 88, Math.Max(1, Math.Min(colH, py - uv * 2 - colY)));
             if (d.ColeccionTrasera && Capa(g, d, "t.coleccion", ref rcol)) Coleccion(g, d, rcol);
 
-            float py = r.Bottom - r.Height * 0.2f;
             RectangleF adv = new RectangleF(r.X + u * 6, py, u * 50, r.Height * 0.16f);
             if (Capa(g, d, "t.advertencia", ref adv))
             {
-                Caja(g, adv, u * 2, Color.White);
-                RectangleF txtAdv = RectangleF.Inflate(adv, -u, -u);
+                Caja(g, adv, uv * 2, Color.White);
+                RectangleF txtAdv = RectangleF.Inflate(adv, -uv, -uv);
                 if (d.IconoAdvertencia)
                 {
                     float ic = Math.Min(adv.Height * 0.62f, adv.Width * 0.24f);
-                    RectangleF ric = new RectangleF(adv.X + u * 2, adv.Y + (adv.Height - ic) / 2, ic, ic);
+                    RectangleF ric = new RectangleF(adv.X + uv * 2, adv.Y + (adv.Height - ic) / 2, ic, ic);
                     Texto(g, "0-3", "Anton", false, RectangleF.Inflate(ric, -ic * 0.24f, -ic * 0.3f), Color.Black, Color.Black, 0);
                     using (Pen p = new Pen(Color.FromArgb(211, 47, 47), ic * 0.09f))
                     {
                         g.DrawEllipse(p, ric);
                         g.DrawLine(p, ric.X + ic * 0.17f, ric.Y + ic * 0.17f, ric.Right - ic * 0.17f, ric.Bottom - ic * 0.17f);
                     }
-                    txtAdv = RectangleF.FromLTRB(ric.Right + u * 1.5f, adv.Top + u, adv.Right - u, adv.Bottom - u);
+                    txtAdv = RectangleF.FromLTRB(ric.Right + uv * 1.5f, adv.Top + uv, adv.Right - uv, adv.Bottom - uv);
                 }
                 string aviso = "ARTÍCULO DE COLECCIÓN\nNo apto para menores de 3 años.\n" + d.TextoInferior;
-                float ta = u * 2.8f;
+                float ta = uv * 2.8f;
                 using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                 {
                     for (int i = 0; i < 10; i++)
@@ -1144,22 +1147,45 @@ namespace CajasPop
             RectangleF cb = new RectangleF(r.X + u * 62, py, u * 32, r.Height * 0.16f);
             if (d.MostrarCodigoBarras && Capa(g, d, "t.barras", ref cb))
             {
-                float uu = cb.Width / 32f;
-                Caja(g, cb, uu * 1.5f, Color.White);
-                Random rnd = new Random((d.Nombre ?? "").GetHashCode());
-                float x = cb.X + uu * 2;
-                using (SolidBrush b = new SolidBrush(Color.Black))
-                    while (x < cb.Right - uu * 2)
-                    {
-                        float w = uu * (0.35f + rnd.Next(3) * 0.35f);
-                        g.FillRectangle(b, x, cb.Y + uu * 1.5f, w, cb.Height * 0.68f);
-                        x += w + uu * (0.35f + rnd.Next(2) * 0.4f);
-                    }
-                using (Font f = new Font(FontFamily.GenericMonospace, uu * 2.4f, FontStyle.Regular, GraphicsUnit.World))
-                using (SolidBrush b = new SolidBrush(Color.Black))
-                using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center })
-                    g.DrawString("8 89698 " + Math.Abs((d.Nombre ?? "").GetHashCode() % 100000).ToString("00000") + " " + d.Numero, f, b,
-                                 new RectangleF(cb.X, cb.Bottom - uu * 3.4f, cb.Width, uu * 3.4f), sf);
+                if (d.UsarQR)
+                {
+                    float lado = Math.Min(cb.Width, cb.Height);
+                    RectangleF rq = new RectangleF(cb.Right - lado, cb.Y + (cb.Height - lado) / 2, lado, lado);
+                    Caja(g, rq, Math.Min(lado * 0.08f, u * 1.5f), Color.White);
+                    string qrTxt = !string.IsNullOrWhiteSpace(d.TextoQR) ? d.TextoQR : (d.Franquicia + " - " + d.Nombre);
+                    bool[,] mat = CodigoQR.Generar(qrTxt);
+                    int n = mat.GetLength(0);
+                    float pad = lado * 0.1f, mod = (lado - 2 * pad) / n;
+                    SmoothingMode sm = g.SmoothingMode;
+                    g.SmoothingMode = SmoothingMode.None;
+                    using (SolidBrush b = new SolidBrush(Color.Black))
+                        for (int my = 0; my < n; my++)
+                            for (int mx = 0; mx < n; mx++)
+                                if (mat[my, mx]) g.FillRectangle(b, rq.X + pad + mx * mod, rq.Y + pad + my * mod, mod + 0.02f, mod + 0.02f);
+                    g.SmoothingMode = sm;
+                }
+                else
+                {
+                    float uu = cb.Width / 32f;
+                    Caja(g, cb, Math.Min(uu * 1.5f, cb.Height * 0.15f), Color.White);
+                    string txtBarra = !string.IsNullOrWhiteSpace(d.CodigoBarrasTexto)
+                        ? d.CodigoBarrasTexto
+                        : ("8 89698 " + (((d.Nombre ?? "").GetHashCode() & 0x7FFFFFFF) % 100000).ToString("00000") + " " + d.Numero);
+                    Random rnd = new Random(txtBarra.GetHashCode());
+                    float x = cb.X + uu * 2;
+                    float txtH = Math.Min(uu * 3.4f, cb.Height * 0.24f);
+                    using (SolidBrush b = new SolidBrush(Color.Black))
+                        while (x < cb.Right - uu * 2)
+                        {
+                            float w = uu * (0.35f + rnd.Next(3) * 0.35f);
+                            g.FillRectangle(b, x, cb.Y + cb.Height * 0.1f, w, cb.Height * 0.82f - txtH);
+                            x += w + uu * (0.35f + rnd.Next(2) * 0.4f);
+                        }
+                    using (Font f = new Font(FontFamily.GenericMonospace, txtH * 0.72f, FontStyle.Regular, GraphicsUnit.World))
+                    using (SolidBrush b = new SolidBrush(Color.Black))
+                    using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                        g.DrawString(txtBarra, f, b, new RectangleF(cb.X, cb.Bottom - txtH - cb.Height * 0.04f, cb.Width, txtH), sf);
+                }
             }
         }
 
@@ -1167,8 +1193,8 @@ namespace CajasPop
         static void Coleccion(Graphics g, Diseno d, RectangleF r)
         {
             List<KeyValuePair<Image, string>> items = new List<KeyValuePair<Image, string>>();
-            foreach (FilaLote fl in d.Lote.Where(z => !string.IsNullOrWhiteSpace(z.Nombre)).Take(6))
-                items.Add(new KeyValuePair<Image, string>(ImgRuta(fl.Imagen) ?? Personaje(d), fl.Numero ?? ""));
+            foreach (FilaLote fl in d.Lote.Where(z => !string.IsNullOrWhiteSpace(z.Nombre) || !string.IsNullOrEmpty(z.Imagen) || z.ImagenBytes != null).Take(6))
+                items.Add(new KeyValuePair<Image, string>(Img(fl.ImagenBytes) ?? ImgRuta(fl.Imagen) ?? Personaje(d), fl.Numero ?? ""));
             if (items.Count == 0) items.Add(new KeyValuePair<Image, string>(Personaje(d), d.Numero));
             Texto(g, "COLECCIÓNALOS TODOS", "Montserrat", true, new RectangleF(r.X, r.Y, r.Width, r.Height * 0.2f), d.Estilo.CTextoFranquicia, Color.Black, 0);
             float gap = r.Width * 0.02f;

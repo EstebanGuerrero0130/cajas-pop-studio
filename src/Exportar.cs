@@ -18,14 +18,14 @@ namespace CajasPop
         public override string ToString() { return Nombre; }
         public static readonly List<Papel> Lista = new List<Papel>
         {
-            new Papel("Carta (8.5 x 11 in)", 215.9f, 279.4f),
-            new Papel("Oficio / Legal (8.5 x 14 in)", 215.9f, 355.6f),
-            new Papel("Tabloide (11 x 17 in)", 279.4f, 431.8f),
-            new Papel("A4", 210f, 297f),
-            new Papel("A3", 297f, 420f),
-            new Papel("A3+ / Súper B (13 x 19 in)", 330.2f, 482.6f),
-            new Papel("A2", 420f, 594f),
-            new Papel("Pliego 50 x 70 cm", 500f, 700f),
+            new Papel("Carta (216 × 279 mm)", 215.9f, 279.4f),
+            new Papel("Oficio / Legal (216 × 356 mm)", 215.9f, 355.6f),
+            new Papel("Tabloide (279 × 432 mm)", 279.4f, 431.8f),
+            new Papel("A4 (210 × 297 mm)", 210f, 297f),
+            new Papel("A3 (297 × 420 mm)", 297f, 420f),
+            new Papel("A3+ / Súper B (330 × 483 mm)", 330.2f, 482.6f),
+            new Papel("A2 (420 × 594 mm)", 420f, 594f),
+            new Papel("Pliego (500 × 700 mm)", 500f, 700f),
         };
     }
 
@@ -240,7 +240,7 @@ namespace CajasPop
                     PointF esqSupIzq = mapa(new PointF(cont.X, cont.Y));
                     float iw = cont.Width * PT, ih = cont.Height * PT;
                     sb.Append("q " + N(iw) + " 0 0 " + N(ih) + " " + N(esqSupIzq.X) + " " + N(esqSupIzq.Y - ih) + " cm /Im0 Do Q\n");
-                    if (lineas) LineasPdf(sb, t, mapa, "0.25 0.25 0.25", "0.45 0.45 0.45", 0.6f);
+                    LineasPdf(sb, t, mapa, "0 0 0", EsOscuro(d.Estilo.CFondo) ? "0.88 0.90 0.96" : "0.35 0.35 0.35", 0.7f);
                     sb.Append("Q\n");
 
                     // guías de unión entre hojas
@@ -544,7 +544,7 @@ namespace CajasPop
                 Func<PointF, PointF> mapa = p => new PointF((ox + p.X) * PT, (papel.H - (oy + p.Y)) * PT);
                 PointF tl = mapa(new PointF(-d.SangradoMm, -d.SangradoMm));
                 sb.Append("q " + N(s.Width * PT) + " 0 0 " + N(s.Height * PT) + " " + N(tl.X) + " " + N(tl.Y - s.Height * PT) + " cm /" + nom + " Do Q\n");
-                if (lineas) LineasPdf(sb, t, mapa, "0.25 0.25 0.25", "0.45 0.45 0.45", 0.6f);
+                LineasPdf(sb, t, mapa, "0 0 0", EsOscuro(d.Estilo.CFondo) ? "0.88 0.90 0.96" : "0.35 0.35 0.35", 0.7f);
                 x += s.Width + gap; fila = Math.Max(fila, s.Height);
             }
             cerrar();
@@ -570,29 +570,27 @@ namespace CajasPop
             public float Corte;               // x del doblez donde empieza esta parte (si no es la primera)
             public float Doblez;              // x del doblez donde termina (si lleva pestaña)
             public bool Pestana, Girada;
+            public bool CorteSup, CorteInf;   // el cuerpo fue separado por el doblez horizontal B0 / B1
+            public bool PestanaSup, PestanaInf; // lleva pestaña en B1 (arriba) o B0 (abajo)
+            public float XMat0, XMat1;        // ancho útil del material en el doblez horizontal
             public int Indice, Total;
             public float B0, B1;              // alto del cuerpo (para la pestaña)
             public float AnchoLocal { get { return Xe - Xs + (Pestana ? AnchoPestana : 0); } }
-            public float AltoLocal { get { return Ye - Ys; } }
-            public PointF[] Region()
-            {
-                List<PointF> p = new List<PointF> { new PointF(Xs, Ys), new PointF(Xe, Ys) };
-                if (Pestana) { p.Add(new PointF(Xe, B0 + 2)); p.Add(new PointF(Xe + AnchoPestana, B0 + 10)); p.Add(new PointF(Xe + AnchoPestana, B1 - 10)); p.Add(new PointF(Xe, B1 - 2)); }
-                p.Add(new PointF(Xe, Ye)); p.Add(new PointF(Xs, Ye));
-                return p.ToArray();
-            }
+            public float AltoLocal { get { return Ye - Ys + (PestanaSup ? AnchoPestana : 0) + (PestanaInf ? AnchoPestana : 0); } }
             public PointF[] Pestanita() { return new[] { new PointF(Xe, B0 + 2), new PointF(Xe + AnchoPestana, B0 + 10), new PointF(Xe + AnchoPestana, B1 - 10), new PointF(Xe, B1 - 2) }; }
+            public PointF[] PestanitaInf() { float x0 = XMat0, x1 = XMat1; return new[] { new PointF(x0 + 2, B0), new PointF(x0 + 10, B0 + AnchoPestana), new PointF(x1 - 10, B0 + AnchoPestana), new PointF(x1 - 2, B0) }; }
+            public PointF[] PestanitaSup() { float x0 = XMat0, x1 = XMat1; return new[] { new PointF(x0 + 2, B1), new PointF(x0 + 10, B1 - AnchoPestana), new PointF(x1 - 10, B1 - AnchoPestana), new PointF(x1 - 2, B1) }; }
             /// troquel (mm) -> página (mm)
             public PointF EnPagina(PointF p, float pw, float ph, float m)
             {
-                float u = p.X - Xs, v = p.Y - Ys;
+                float u = p.X - Xs, v = p.Y - Ys + (PestanaSup ? AnchoPestana : 0);
                 float cw = Girada ? AltoLocal : AnchoLocal, ch = Girada ? AnchoLocal : AltoLocal;
                 float ox = m + (pw - 2 * m - cw) / 2, oy = m + (ph - 2 * m - 4 - ch) / 2;
                 return Girada ? new PointF(ox + (AltoLocal - v), oy + u) : new PointF(ox + u, oy + v);
             }
         }
 
-        /// Divide la caja en el menor número de partes que caben en el papel, cortando solo por dobleces verticales
+        /// Divide la caja en el menor número de partes que caben en el papel, cortando solo por dobleces (verticales y, si hace falta, horizontales)
         public static List<Parte> Partes(Diseno d, Troquel t, float pw, float ph, float m)
         {
             float bl = d.SangradoMm, aw = pw - 2 * m, ah = ph - 2 * m - 4;
@@ -601,14 +599,21 @@ namespace CajasPop
             else
             {
                 xb = new[] { t.a0, t.a1, t.a2, t.a3, t.a4, t.a5 };
-                bool simple = d.GuardapolvoSimple && !t.TapaEnFrente;
-                arriba = new[] { simple ? t.b0 : t.b0 - t.DF, t.TapaEnFrente ? t.b0 - t.D - t.T : t.b0, t.b0 - t.DF, t.HT > 0 ? t.b0 - t.HT : t.b0 - t.D - t.T, t.b0 };
+                bool simple = d.GuardapolvoSimple;
+                arriba = new[] { simple ? t.b0 : t.b0 - t.DF, t.TapaEnFrente ? t.b0 - t.D - t.T : t.b0, simple ? t.b0 : t.b0 - t.DF, t.HT > 0 ? t.b0 - t.HT : t.b0 - t.D - t.T, t.b0 };
                 abajo = t.FondoAparte ? new[] { t.b1, t.b1, t.b1, t.b1, t.b1 }
                     : new[] { t.b1 + t.DF, t.b1 + t.D + t.T, simple ? t.b1 : t.b1 + t.DF, t.b1, t.b1 };
             }
             int cols = xb.Length - 1;
             List<Parte> res = new List<Parte>();
             int ini = 0;
+            Func<Parte, bool> cabe = p =>
+            {
+                bool normal = p.AnchoLocal <= aw && p.AltoLocal <= ah, girada = p.AltoLocal <= aw && p.AnchoLocal <= ah;
+                if (!normal && !girada) return false;
+                p.Girada = !normal;
+                return true;
+            };
             while (ini < cols)
             {
                 int mejor = -1; Parte mp = null;
@@ -620,21 +625,64 @@ namespace CajasPop
                         Ys = Enumerable.Range(ini, fin - ini).Min(c => arriba[c]) - bl, Ye = Enumerable.Range(ini, fin - ini).Max(c => abajo[c]) + bl,
                         Pestana = fin < cols, Corte = xb[ini], Doblez = xb[fin], B0 = t.b0, B1 = t.b1
                     };
-                    bool normal = p.AnchoLocal <= aw && p.AltoLocal <= ah, girada = p.AltoLocal <= aw && p.AnchoLocal <= ah;
-                    if (!normal && !girada) break;
-                    p.Girada = !normal;
+                    if (!cabe(p)) break;
                     mejor = fin; mp = p;
                 }
-                if (mp == null) return null;   // ni un solo panel cabe: se usa mosaico
-                res.Add(mp);
-                ini = mejor;
+                if (mp != null) { res.Add(mp); ini = mejor; continue; }
+                // si la columna individual no cabe por altura (tapa arriba o fondo abajo), cortar por el doblez horizontal B0 / B1
+                if (t.Blister) return null;
+                int finC = ini + 1;
+                // si el cuerpo de ini tiene que separarse de su tapa/fondo, intentar incluir columnas contiguas sin tapa/fondo (p. ej. la solapa de pegado)
+                float xs = xb[ini] - (ini == 0 ? bl : 0);
+                float yTop = arriba[ini] - bl, yBot = abajo[ini] + bl;
+                bool hayArriba = yTop < t.b0 - bl - 0.5f, hayAbajo = yBot > t.b1 + bl + 0.5f;
+                int mejorC = finC; Parte cuerpo = null;
+                for (int fc = ini + 1; fc <= cols; fc++)
+                {
+                    if (fc > ini + 1 && (arriba[fc - 1] < t.b0 - 0.5f || abajo[fc - 1] > t.b1 + 0.5f)) break;
+                    Parte cand = new Parte
+                    {
+                        Xs = xs, Xe = xb[fc] + (fc == cols ? bl : 0),
+                        Ys = hayArriba ? t.b0 : yTop, Ye = hayAbajo ? t.b1 : yBot,
+                        CorteSup = hayArriba, CorteInf = hayAbajo, XMat0 = xb[ini], XMat1 = xb[ini + 1],
+                        Pestana = fc < cols, Corte = xb[ini], Doblez = xb[fc], B0 = t.b0, B1 = t.b1
+                    };
+                    if (!cabe(cand)) break;
+                    mejorC = fc; cuerpo = cand;
+                }
+                if (cuerpo == null) return null;
+                float xeTapa = xb[ini + 1] + (ini + 1 == cols ? bl : 0);
+                if (hayArriba)
+                {
+                    Parte sup = new Parte
+                    {
+                        Xs = xs, Xe = xeTapa, Ys = yTop, Ye = t.b0,
+                        PestanaInf = true, XMat0 = xb[ini], XMat1 = xb[ini + 1],
+                        Corte = xb[ini], Doblez = xb[ini + 1], B0 = t.b0, B1 = t.b1
+                    };
+                    if (!cabe(sup)) return null;
+                    res.Add(sup);
+                }
+                res.Add(cuerpo);
+                if (hayAbajo)
+                {
+                    Parte inf = new Parte
+                    {
+                        Xs = xs, Xe = xeTapa, Ys = t.b1, Ye = yBot,
+                        PestanaSup = true, XMat0 = xb[ini], XMat1 = xb[ini + 1],
+                        Corte = xb[ini], Doblez = xb[ini + 1], B0 = t.b0, B1 = t.b1
+                    };
+                    if (!cabe(inf)) return null;
+                    res.Add(inf);
+                }
+                ini = mejorC;
             }
             for (int i = 0; i < res.Count; i++) { res[i].Indice = i + 1; res[i].Total = res.Count; }
             return res;
         }
 
         /// Si la caja sale en más de 2 partes, prueba quitando un guardapolvo de cada tapa (el que hace crecer
-        /// cada mitad): así una caja para figura de 12 cm sale en 2 mitades hasta en carta. Devuelve el diseño a usar.
+        /// cada mitad): así una caja para figura de 120 mm sale en 2 mitades hasta en carta. Devuelve el diseño a usar.
         public static Diseno ParaDosPartes(Diseno d, float pw, float ph)
         {
             if (!PorPartes || d.Producto == Producto.Blister || d.GuardapolvoSimple) return d;
@@ -652,15 +700,17 @@ namespace CajasPop
             Troquel t = new Troquel(d);
             float bl = d.SangradoMm, aw = papel.W - 2 * MargenCasa, ah = papel.H - 2 * MargenCasa - 4;
             float anchoMasFondo = aw - bl - Math.Max(AnchoPestana, t.G), altoMasFondo = ah - 2 * bl - t.T;
-            return string.Format("En {0} cabe en 2 mitades si: ancho + fondo de la caja no pasa de {1:0.#} cm (la tuya: {2:0.#} cm) y alto + fondo no pasa de {3:0.#} cm (la tuya: {4:0.#} cm).",
-                papel.Nombre, anchoMasFondo / 10, (d.AnchoMm + d.FondoMm) / 10, altoMasFondo / 10, (d.AltoMm + d.FondoMm) / 10);
+            return string.Format("En {0} cabe en 2 mitades si: ancho + fondo de la caja no pasa de {1:0} mm (la tuya: {2:0} mm) y alto + fondo no pasa de {3:0} mm (la tuya: {4:0} mm).",
+                papel.Nombre, anchoMasFondo, d.AnchoMm + d.FondoMm, altoMasFondo, d.AltoMm + d.FondoMm);
         }
 
         /// Cuántas partes saldrían en casa (1 = cabe entera, 0 = mosaico)
         public static int CuantasPartes(Diseno d, Papel papel)
         {
             Troquel t = new Troquel(d);
-            if (t.AnchoTotal + 2 * d.SangradoMm <= papel.W - 14 && t.AltoTotal + 2 * d.SangradoMm <= papel.H - 14) return 1;
+            float w = t.AnchoTotal + 2 * d.SangradoMm, h = t.AltoTotal + 2 * d.SangradoMm;
+            float aw = papel.W - 2 * MargenCasa, ah = papel.H - 2 * MargenCasa - 4;
+            if ((w <= aw && h <= ah) || (h <= aw && w <= ah)) return 1;
             Diseno dd = ParaDosPartes(d, papel.W, papel.H);
             List<Parte> ps = Partes(dd, new Troquel(dd), papel.W, papel.H, MargenCasa);
             return ps == null ? 0 : ps.Count;
@@ -674,6 +724,7 @@ namespace CajasPop
             public PointF[] Contorno;
             public List<PointF[]> Dobleces = new List<PointF[]>(), Huecos = new List<PointF[]>();
             public RectangleF Arte;   // dónde va el dibujo del fondo (vacío = solo color)
+            public RectangleF Pared;  // zona de la pared interna de la base (escenario)
             public List<KeyValuePair<PointF, string>> Textos = new List<KeyValuePair<PointF, string>>();
         }
 
@@ -707,19 +758,28 @@ namespace CajasPop
             {
                 // perfil de escalón: pared trasera, piso, frente del escalón, techo con hueco y pestaña que se pega a la pared
                 float w = d.AnchoMm - 6, p = d.FondoMm - 2, hb = Math.Max(30f, d.AltoMm * 0.45f), r = 12f, pe = 10f;
-                float dia = d.BaseMunecoMm > 0 ? d.BaseMunecoMm + 1 : Math.Min(w, p) * 0.62f;
-                dia = Math.Max(10f, Math.Min(dia, Math.Min(w, p) - 8));
+                float diaW = d.BaseMunecoMm > 0 ? d.BaseMunecoMm + 1 : Math.Min(w, p) * (d.BaseForma == FormaHuecoBase.Circulo ? 0.62f : 0.68f);
+                diaW = Math.Max(10f, Math.Min(diaW, w - 8));
+                float diaH = d.BaseForma == FormaHuecoBase.Circulo ? diaW
+                    : (d.BaseLargoMm > 0 ? d.BaseLargoMm + 1 : diaW * 0.72f);
+                diaH = Math.Max(10f, Math.Min(diaH, p - 8));
                 float y1 = hb, y2 = y1 + p, y3 = y2 + r, y4 = y3 + p, y5 = y4 + pe;
                 PiezaExtra b = new PiezaExtra
                 {
-                    W = w, H = y5,
+                    W = w, H = y5, Pared = new RectangleF(0, 0, w, y1),
                     Nota = "BASE: dobla en escalon (pared, piso, escalon, tapa con hueco) y pega la pestana contra la pared. Va al fondo de la caja; el muneco se encaja en el hueco."
                 };
                 b.Contorno = new[] { new PointF(0, 0), new PointF(w, 0), new PointF(w, y4), new PointF(w - 4, y5), new PointF(4, y5), new PointF(0, y4), new PointF(0, 0) };
                 foreach (float y in new[] { y1, y2, y3, y4 }) b.Dobleces.Add(new[] { new PointF(0, y), new PointF(w, y) });
-                List<PointF> circ = new List<PointF>();
-                for (int i = 0; i <= 48; i++) circ.Add(new PointF(w / 2 + (float)Math.Cos(i * Math.PI / 24) * dia / 2, y3 + p / 2 + (float)Math.Sin(i * Math.PI / 24) * dia / 2));
-                b.Huecos.Add(circ.ToArray());
+                float cx = w / 2, cy = y3 + p / 2;
+                if (d.BaseForma == FormaHuecoBase.Rectangulo)
+                    b.Huecos.Add(Troquel.FormaPts(RectangleF.FromLTRB(cx - diaW / 2, cy - diaH / 2, cx + diaW / 2, cy + diaH / 2), FormaVentana.Redondeada));
+                else
+                {
+                    List<PointF> circ = new List<PointF>();
+                    for (int i = 0; i <= 48; i++) circ.Add(new PointF(cx + (float)Math.Cos(i * Math.PI / 24) * diaW / 2, cy + (float)Math.Sin(i * Math.PI / 24) * diaH / 2));
+                    b.Huecos.Add(circ.ToArray());
+                }
                 b.Textos.Add(new KeyValuePair<PointF, string>(new PointF(w / 2, y1 / 2), "PARED (contra la trasera)"));
                 b.Textos.Add(new KeyValuePair<PointF, string>(new PointF(w / 2, y1 + p / 2), "PISO"));
                 b.Textos.Add(new KeyValuePair<PointF, string>(new PointF(w / 2, y2 + r / 2), "ESCALON"));
@@ -746,15 +806,20 @@ namespace CajasPop
             }
         }
 
-        static Bitmap ImagenPieza(Diseno d, PiezaExtra pz, Bitmap arte, float pxmm, bool lineas)
+        public const float MargenPieza = 1.0f;
+        static bool EsOscuro(Color c) { return (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) < 115; }
+
+        static Bitmap ImagenPieza(Diseno d, PiezaExtra pz, Bitmap arte, float pxmm, bool lineas, bool conTextos = false)
         {
-            Bitmap b = new Bitmap((int)Math.Ceiling(pz.W * pxmm) + 2, (int)Math.Ceiling(pz.H * pxmm) + 2, PixelFormat.Format24bppRgb);
+            float mg = MargenPieza;
+            Bitmap b = new Bitmap((int)Math.Ceiling((pz.W + 2 * mg) * pxmm), (int)Math.Ceiling((pz.H + 2 * mg) * pxmm), PixelFormat.Format24bppRgb);
             b.SetResolution(pxmm * 25.4f, pxmm * 25.4f);
             using (Graphics g = Graphics.FromImage(b))
             using (System.Drawing.Drawing2D.GraphicsPath gp = new System.Drawing.Drawing2D.GraphicsPath())
             {
                 g.Clear(Color.White);
                 g.ScaleTransform(pxmm, pxmm);
+                g.TranslateTransform(mg, mg);
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                 gp.AddPolygon(pz.Contorno);
@@ -765,25 +830,38 @@ namespace CajasPop
                     g.DrawImage(arte, RectangleF.Inflate(pz.Arte, 1.5f, 1.5f));
                     g.ResetClip();
                 }
+                else if (!pz.Pared.IsEmpty && (d.BaseDecorada || d.ImgEscenarioBase != null))
+                {
+                    g.SetClip(gp);
+                    if (d.BaseDecorada) Renderizador.Fondo(g, d, new RectangleF(0, 0, pz.W, pz.H), 19, null);
+                    if (d.ImgEscenarioBase != null) Renderizador.Fondo(g, d, pz.Pared, 19, d.ImgEscenarioBase);
+                    g.ResetClip();
+                }
                 foreach (PointF[] h in pz.Huecos) g.FillPolygon(Brushes.White, h);
-                using (Font f = new Font("Segoe UI", 3f, FontStyle.Bold, GraphicsUnit.World))
-                using (SolidBrush fondo = new SolidBrush(Color.FromArgb(200, 255, 255, 255)))
-                using (SolidBrush tb = new SolidBrush(Color.FromArgb(80, 80, 90)))
-                using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                    foreach (KeyValuePair<PointF, string> tx in pz.Textos)
-                    {
-                        SizeF sz = g.MeasureString(tx.Value, f);
-                        g.FillRectangle(fondo, tx.Key.X - sz.Width / 2 - 1, tx.Key.Y - 2.4f, sz.Width + 2, 4.8f);
-                        g.DrawString(tx.Value, f, tb, tx.Key, sf);
-                    }
+                if (conTextos)
+                {
+                    using (Font f = new Font("Segoe UI", 3f, FontStyle.Bold, GraphicsUnit.World))
+                    using (SolidBrush fondo = new SolidBrush(Color.FromArgb(200, 255, 255, 255)))
+                    using (SolidBrush tb = new SolidBrush(Color.FromArgb(80, 80, 90)))
+                    using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                        foreach (KeyValuePair<PointF, string> tx in pz.Textos)
+                        {
+                            SizeF sz = g.MeasureString(tx.Value, f);
+                            g.FillRectangle(fondo, tx.Key.X - sz.Width / 2 - 1, tx.Key.Y - 2.4f, sz.Width + 2, 4.8f);
+                            g.DrawString(tx.Value, f, tb, tx.Key, sf);
+                        }
+                }
                 if (lineas)
-                    using (Pen pc = new Pen(Color.Black, 0.3f))
-                    using (Pen pd = new Pen(Color.FromArgb(90, 90, 90), 0.25f) { DashPattern = new[] { 4f, 3f } })
+                {
+                    Color colDoblez = EsOscuro(d.Estilo.CFondo) ? Color.FromArgb(230, 235, 242, 255) : Color.FromArgb(140, 60, 60, 60);
+                    using (Pen pc = new Pen(Color.Black, 0.35f))
+                    using (Pen pd = new Pen(colDoblez, 0.3f) { DashPattern = new[] { 4f, 3f } })
                     {
                         g.DrawPolygon(pc, pz.Contorno);
                         foreach (PointF[] h in pz.Huecos) g.DrawPolygon(pc, h);
                         foreach (PointF[] l in pz.Dobleces) g.DrawLines(pd, l);
                     }
+                }
             }
             return b;
         }
@@ -795,7 +873,7 @@ namespace CajasPop
             List<PiezaExtra> ps = PiezasExtra(d);
             if (ps.Count == 0) return res;
             using (Bitmap arte = ps.Any(z => !z.Arte.IsEmpty) ? ArteFondo(d, Math.Max(2f, pxmm), 1.5f) : null)
-                foreach (PiezaExtra p in ps) res.Add(new KeyValuePair<PiezaExtra, Bitmap>(p, ImagenPieza(d, p, arte, pxmm, true)));
+                foreach (PiezaExtra p in ps) res.Add(new KeyValuePair<PiezaExtra, Bitmap>(p, ImagenPieza(d, p, arte, pxmm, true, true)));
             return res;
         }
 
@@ -846,44 +924,35 @@ namespace CajasPop
                     foreach (Colocada c in pg.Piezas)
                     {
                         int id;
-                        using (Bitmap b = ImagenPieza(d, c.P, arte, pxmm, lineas))
+                        using (Bitmap b = ImagenPieza(d, c.P, arte, pxmm, true, false))
                         {
                             if (c.Girada) b.RotateFlip(RotateFlipType.Rotate90FlipNone);
                             id = pdf.Imagen(b);
                         }
                         string nom = "Ex" + (n++);
                         xo[nom] = id;
-                        float w = (c.Girada ? c.P.H : c.P.W) + 2 / pxmm, h = (c.Girada ? c.P.W : c.P.H) + 2 / pxmm;
-                        sb.Append("q " + N(w * PT) + " 0 0 " + N(h * PT) + " " + N(c.X * PT) + " " + N((papel.H - c.Y - h) * PT) + " cm /" + nom + " Do Q\n");
+                        float mg = MargenPieza;
+                        float w = (c.Girada ? c.P.H : c.P.W) + 2 * mg, h = (c.Girada ? c.P.W : c.P.H) + 2 * mg;
+                        sb.Append("q " + N(w * PT) + " 0 0 " + N(h * PT) + " " + N((c.X - mg) * PT) + " " + N((papel.H - (c.Y - mg) - h) * PT) + " cm /" + nom + " Do Q\n");
                     }
-                    float ty = MargenCasa * 0.45f + 4;
-                    foreach (Colocada c in pg.Piezas)
-                    {
-                        sb.Append("BT /F1 7 Tf 0.3 g " + N(MargenCasa * PT) + " " + N(ty * PT) + " Td " + Texto(Limpio(d.Nombre) + " - " + c.P.Nota) + " Tj ET\n");
-                        ty += 3.6f;
-                    }
+                    sb.Append("BT /F1 7 Tf 0.3 g " + N(MargenCasa * PT) + " " + N((MargenCasa * 0.45f) * PT) + " Td " + Texto(Limpio(d.Nombre) + " - Piezas extra (imprime al 100%)") + " Tj ET\n");
+                    ReglaPdf(sb, papel.W, MargenCasa);
                     pdf.Pagina(papel.W, papel.H, sb.ToString(), xo);
                 }
         }
 
         static void DibujarExtras(Graphics g, Diseno d, PaginaExtras pg, float pw, float ph, bool lineas)
         {
-            float pxmm = 200 / 25.4f;
+            float pxmm = 200 / 25.4f, mg = MargenPieza;
             using (Bitmap arte = pg.Piezas.Any(z => !z.P.Arte.IsEmpty) ? ArteFondo(d, pxmm, 1.5f) : null)
                 foreach (Colocada c in pg.Piezas)
-                    using (Bitmap b = ImagenPieza(d, c.P, arte, pxmm, lineas))
+                    using (Bitmap b = ImagenPieza(d, c.P, arte, pxmm, true, false))
                     {
                         if (c.Girada) b.RotateFlip(RotateFlipType.Rotate90FlipNone);
                         g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                        g.DrawImage(b, new RectangleF(c.X, c.Y, b.Width / pxmm, b.Height / pxmm));
+                        g.DrawImage(b, new RectangleF(c.X - mg, c.Y - mg, b.Width / pxmm, b.Height / pxmm));
                     }
-            float ty = ph - MargenCasa - 1;
-            using (Font f = new Font("Segoe UI", 2.3f, GraphicsUnit.Millimeter))
-                foreach (Colocada c in pg.Piezas)
-                {
-                    g.DrawString(c.P.Nota, f, Brushes.Gray, MargenCasa, ty - 3);
-                    ty -= 3.6f;
-                }
+            ReglaGdi(g, pw, ph, MargenCasa);
         }
 
         /// Hojas tal cual saldrán de la impresora de casa (para verlas en la app antes de imprimir).
@@ -962,9 +1031,15 @@ namespace CajasPop
         }
 
         /// Imagen de UNA parte: solo su material (+ sangrado exterior) y la pestaña gris. Nada de las otras partes.
-        static Bitmap ImagenParte(Diseno d, Troquel t, Bitmap plano, Parte p, float pxmm)
+        static Bitmap ImagenParte(Diseno d, Troquel t, Bitmap plano, Parte p, float pxmm, bool conEtiquetas = false)
         {
             float bl = d.SangradoMm;
+            float x0Base = t.Blister ? 0f : t.a0;
+            bool corteIzq = p.Corte > x0Base + 0.05f;
+            float loX = corteIzq ? p.Corte : p.Xs - 50, hiX = p.Pestana ? p.Doblez : p.Xe + 50;
+            float loY = p.CorteSup ? p.B0 : (p.PestanaSup ? p.B1 : p.Ys - 50);
+            float hiY = p.CorteInf ? p.B1 : (p.PestanaInf ? p.B0 : p.Ye + 50);
+
             Bitmap b = new Bitmap(Math.Max(1, (int)(p.AnchoLocal * pxmm)), Math.Max(1, (int)(p.AltoLocal * pxmm)), PixelFormat.Format24bppRgb);
             b.SetResolution(pxmm * 25.4f, pxmm * 25.4f);
             using (Graphics g = Graphics.FromImage(b))
@@ -972,13 +1047,11 @@ namespace CajasPop
             {
                 g.Clear(Color.White);
                 g.ScaleTransform(pxmm, pxmm);
-                g.TranslateTransform(-p.Xs, -p.Ys);
+                g.TranslateTransform(-p.Xs, -p.Ys + (p.PestanaSup ? AnchoPestana : 0));
                 contorno.AddPolygon(t.Contorno);
-                // material de esta parte (entre sus dobleces) y luego engordado por el sangrado
-                float lo = p.Indice > 1 ? p.Corte : p.Xs - 50, hi = p.Pestana ? p.Doblez : p.Xe + 50;
                 using (Region propio = new Region(contorno))
                 {
-                    propio.Intersect(RectangleF.FromLTRB(lo, p.Ys - 50, hi, p.Ye + 50));
+                    propio.Intersect(RectangleF.FromLTRB(loX, loY, hiX, hiY));
                     using (Region zona = propio.Clone())
                     {
                         if (bl > 0)
@@ -989,16 +1062,20 @@ namespace CajasPop
                                     c.Translate((float)Math.Cos(a) * bl, (float)Math.Sin(a) * bl);
                                     zona.Union(c);
                                 }
-                        // el sangrado no cruza a la parte vecina
-                        zona.Intersect(RectangleF.FromLTRB(p.Indice > 1 ? p.Corte : p.Xs, p.Ys, p.Pestana ? p.Doblez : p.Xe, p.Ye));
-                        // la pestaña lleva el mismo dibujo que sigue después del doblez: si al pegar queda
-                        // una rendija en la esquina, se ve el diseño y no una línea blanca o gris
+                        zona.Intersect(RectangleF.FromLTRB(
+                            corteIzq ? p.Corte : p.Xs,
+                            p.CorteSup ? p.B0 : (p.PestanaSup ? p.B1 : p.Ys),
+                            p.Pestana ? p.Doblez : p.Xe,
+                            p.CorteInf ? p.B1 : (p.PestanaInf ? p.B0 : p.Ye)));
                         if (p.Pestana)
                             using (System.Drawing.Drawing2D.GraphicsPath tab = new System.Drawing.Drawing2D.GraphicsPath())
-                            {
-                                tab.AddPolygon(p.Pestanita());
-                                zona.Union(tab);
-                            }
+                            { tab.AddPolygon(p.Pestanita()); zona.Union(tab); }
+                        if (p.PestanaInf)
+                            using (System.Drawing.Drawing2D.GraphicsPath tab = new System.Drawing.Drawing2D.GraphicsPath())
+                            { tab.AddPolygon(p.PestanitaInf()); zona.Union(tab); }
+                        if (p.PestanaSup)
+                            using (System.Drawing.Drawing2D.GraphicsPath tab = new System.Drawing.Drawing2D.GraphicsPath())
+                            { tab.AddPolygon(p.PestanitaSup()); zona.Union(tab); }
                         g.SetClip(zona, System.Drawing.Drawing2D.CombineMode.Replace);
                         g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                         g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
@@ -1006,23 +1083,29 @@ namespace CajasPop
                         g.ResetClip();
                     }
                 }
-                if (p.Pestana)
+                if (conEtiquetas)
                 {
-                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    GraphicsState st = g.Save();
-                    g.TranslateTransform(p.Doblez + AnchoPestana / 2, (p.B0 + p.B1) / 2);
-                    g.RotateTransform(90);
-                    using (Font f = new Font("Segoe UI", 2.6f, FontStyle.Bold, GraphicsUnit.World))
-                    using (SolidBrush fondo = new SolidBrush(Color.FromArgb(225, 255, 255, 255)))
-                    using (SolidBrush tb = new SolidBrush(Color.FromArgb(90, 90, 100)))
-                    using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    Action<float, float, float> etiquetaPegar = (cx, cy, rot) =>
                     {
-                        string txt = "PEGAR AQUÍ (debajo de la parte " + (p.Indice + 1) + ")";
-                        SizeF sz = g.MeasureString(txt, f);
-                        g.FillRectangle(fondo, -sz.Width / 2 - 1.5f, -2.6f, sz.Width + 3, 5.2f);
-                        g.DrawString(txt, f, tb, 0, 0, sf);
-                    }
-                    g.Restore(st);
+                        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                        GraphicsState st = g.Save();
+                        g.TranslateTransform(cx, cy);
+                        if (rot != 0) g.RotateTransform(rot);
+                        using (Font f = new Font("Segoe UI", 2.6f, FontStyle.Bold, GraphicsUnit.World))
+                        using (SolidBrush fondo = new SolidBrush(Color.FromArgb(225, 255, 255, 255)))
+                        using (SolidBrush tb = new SolidBrush(Color.FromArgb(90, 90, 100)))
+                        using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                        {
+                            string txt = "PEGAR AQUÍ";
+                            SizeF sz = g.MeasureString(txt, f);
+                            g.FillRectangle(fondo, -sz.Width / 2 - 1.5f, -2.6f, sz.Width + 3, 5.2f);
+                            g.DrawString(txt, f, tb, 0, 0, sf);
+                        }
+                        g.Restore(st);
+                    };
+                    if (p.Pestana) etiquetaPegar(p.Doblez + AnchoPestana / 2, (p.B0 + p.B1) / 2, 90);
+                    if (p.PestanaInf) etiquetaPegar((p.XMat0 + p.XMat1) / 2, p.B0 + AnchoPestana / 2, 0);
+                    if (p.PestanaSup) etiquetaPegar((p.XMat0 + p.XMat1) / 2, p.B1 - AnchoPestana / 2, 0);
                 }
             }
             return b;
@@ -1032,29 +1115,56 @@ namespace CajasPop
         static List<PointF[]> LineasParte(Troquel t, Parte p, List<PointF[]> fuente, bool dobleces, Region material)
         {
             const float eps = 0.05f;
-            float lo = p.Indice > 1 ? p.Corte : float.MinValue, hi = p.Pestana ? p.Doblez : float.MaxValue;
+            float x0Base = t.Blister ? 0f : t.a0;
+            float lo = p.Corte > x0Base + eps ? p.Corte : float.MinValue;
+            float hi = p.Pestana ? p.Doblez : float.MaxValue;
+            float loY = p.CorteSup ? p.B0 : (p.PestanaSup ? p.B1 : float.MinValue);
+            float hiY = p.CorteInf ? p.B1 : (p.PestanaInf ? p.B0 : float.MaxValue);
             List<PointF[]> res = new List<PointF[]>();
             foreach (PointF[] linea in fuente)
                 for (int i = 1; i < linea.Length; i++)
                 {
                     PointF a = linea[i - 1], b = linea[i];
                     bool vertical = Math.Abs(a.X - b.X) < eps;
+                    bool horizontal = Math.Abs(a.Y - b.Y) < eps;
                     if (vertical)
                     {
-                        float x = a.X, my = (a.Y + b.Y) / 2;
+                        float x = a.X;
                         if (x < lo - eps || x > hi + eps) continue;
+                        float y0 = Math.Min(a.Y, b.Y), y1 = Math.Max(a.Y, b.Y);
+                        if (y1 <= loY + eps || y0 >= hiY - eps) continue;
+                        PointF pa = a, pb = b;
+                        if (pa.Y < loY) pa.Y = loY; if (pa.Y > hiY) pa.Y = hiY;
+                        if (pb.Y < loY) pb.Y = loY; if (pb.Y > hiY) pb.Y = hiY;
+                        float my = (pa.Y + pb.Y) / 2;
                         if (Math.Abs(x - lo) < eps) { if (dobleces || !material.IsVisible(x + 0.6f, my)) continue; }
                         if (Math.Abs(x - hi) < eps) { if (dobleces) continue; if (!material.IsVisible(x - 0.6f, my)) continue; }
-                        res.Add(new[] { a, b });
+                        res.Add(new[] { pa, pb });
                         continue;
                     }
-                    float x0 = Math.Min(a.X, b.X), x1 = Math.Max(a.X, b.X);
-                    if (x1 <= lo + eps || x0 >= hi - eps) continue;
-                    Func<float, PointF> en = x => new PointF(x, a.Y + (b.Y - a.Y) * (x - a.X) / (b.X - a.X));
-                    PointF pa = a, pb = b;
-                    if (pa.X < lo) pa = en(lo); if (pa.X > hi) pa = en(hi);
-                    if (pb.X < lo) pb = en(lo); if (pb.X > hi) pb = en(hi);
-                    res.Add(new[] { pa, pb });
+                    if (horizontal)
+                    {
+                        float y = a.Y;
+                        if (y < loY - eps || y > hiY + eps) continue;
+                        float x0 = Math.Min(a.X, b.X), x1 = Math.Max(a.X, b.X);
+                        if (x1 <= lo + eps || x0 >= hi - eps) continue;
+                        PointF pa = a, pb = b;
+                        if (pa.X < lo) pa.X = lo; if (pa.X > hi) pa.X = hi;
+                        if (pb.X < lo) pb.X = lo; if (pb.X > hi) pb.X = hi;
+                        float mx = (pa.X + pb.X) / 2;
+                        if (Math.Abs(y - loY) < eps) { if (dobleces || !material.IsVisible(mx, y + 0.6f)) continue; }
+                        if (Math.Abs(y - hiY) < eps) { if (dobleces || !material.IsVisible(mx, y - 0.6f)) continue; }
+                        res.Add(new[] { pa, pb });
+                        continue;
+                    }
+                    float rx0 = Math.Min(a.X, b.X), rx1 = Math.Max(a.X, b.X);
+                    float ry0 = Math.Min(a.Y, b.Y), ry1 = Math.Max(a.Y, b.Y);
+                    if (rx1 <= lo + eps || rx0 >= hi - eps || ry1 <= loY + eps || ry0 >= hiY - eps) continue;
+                    Func<float, PointF> enX = x => new PointF(x, a.Y + (b.Y - a.Y) * (x - a.X) / (b.X - a.X));
+                    PointF q1 = a, q2 = b;
+                    if (q1.X < lo) q1 = enX(lo); if (q1.X > hi) q1 = enX(hi);
+                    if (q2.X < lo) q2 = enX(lo); if (q2.X > hi) q2 = enX(hi);
+                    res.Add(new[] { q1, q2 });
                 }
             return res;
         }
@@ -1070,12 +1180,63 @@ namespace CajasPop
                     dobleces = LineasParte(t, p, t.Dobleces, true, material);
                 }
             }
-            if (p.Indice > 1) cortes.Add(new[] { new PointF(p.Corte, p.B0), new PointF(p.Corte, p.B1) });
+            float x0Base = t.Blister ? 0f : t.a0;
+            float yBot = p.CorteInf ? p.B1 : p.B1, yTop = p.CorteSup ? p.B0 : p.B0;
+            if (!p.PestanaInf && !p.PestanaSup && p.Corte > x0Base + 0.05f) cortes.Add(new[] { new PointF(p.Corte, p.B0), new PointF(p.Corte, p.B1) });
             if (p.Pestana)
             {
                 cortes.Add(p.Pestanita());
                 dobleces.Add(new[] { new PointF(p.Doblez, p.B0), new PointF(p.Doblez, p.B1) });
             }
+            if (p.CorteSup) cortes.Add(new[] { new PointF(p.XMat0, p.B0), new PointF(p.XMat1, p.B0) });
+            if (p.CorteInf) cortes.Add(new[] { new PointF(p.XMat0, p.B1), new PointF(p.XMat1, p.B1) });
+            if (p.PestanaInf)
+            {
+                cortes.Add(p.PestanitaInf());
+                dobleces.Add(new[] { new PointF(p.XMat0, p.B0), new PointF(p.XMat1, p.B0) });
+            }
+            if (p.PestanaSup)
+            {
+                cortes.Add(p.PestanitaSup());
+                dobleces.Add(new[] { new PointF(p.XMat0, p.B1), new PointF(p.XMat1, p.B1) });
+            }
+        }
+
+        static void ReglaPdf(StringBuilder sb, float pw, float m)
+        {
+            float x1 = pw - m, x0 = x1 - 50f, y = m * 0.48f;
+            sb.Append("q 0.5 w 0.35 0.35 0.35 RG ");
+            sb.Append(N(x0 * PT) + " " + N(y * PT) + " m " + N(x1 * PT) + " " + N(y * PT) + " l ");
+            for (int i = 0; i <= 5; i++)
+            {
+                float xx = (x0 + i * 10f) * PT, th = (i == 0 || i == 5 ? 1.8f : 1.0f) * PT;
+                sb.Append(N(xx) + " " + N(y * PT) + " m " + N(xx) + " " + N(y * PT + th) + " l ");
+            }
+            sb.Append("S Q\n");
+            sb.Append("BT /F1 6.5 Tf 0.35 g " + N((x0 - 11f) * PT) + " " + N(y * PT) + " Td (50 mm) Tj ET\n");
+        }
+
+        static void ReglaGdi(Graphics g, float pw, float ph, float m)
+        {
+            float x1 = pw - m, x0 = x1 - 50f, y = ph - m * 0.55f;
+            using (Pen p = new Pen(Color.FromArgb(110, 110, 110), 0.25f))
+            {
+                g.DrawLine(p, x0, y, x1, y);
+                for (int i = 0; i <= 5; i++)
+                {
+                    float xx = x0 + i * 10f, th = i == 0 || i == 5 ? 1.8f : 1.0f;
+                    g.DrawLine(p, xx, y, xx, y - th);
+                }
+            }
+            using (Font f = new Font("Segoe UI", 2.2f, GraphicsUnit.Millimeter))
+            using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+                g.DrawString("50 mm", f, Brushes.Gray, x0 - 1.2f, y - 0.8f, sf);
+        }
+
+        static bool EsCorteInteriorColgador(Troquel t, PointF[] l)
+        {
+            if (t.HT <= 0 || l == null || l.Length == 0) return false;
+            return l[0].X > t.a3 + 0.5f && l[0].X < t.a4 - 0.5f && l[0].Y < t.b0 - 0.5f;
         }
 
         static void AgregarPartes(Pdf pdf, Diseno d, Troquel t, Papel papel, bool lineas, List<Parte> partes)
@@ -1098,17 +1259,20 @@ namespace CajasPop
                     sb.Append("q " + N(cw * PT) + " 0 0 " + N(ch * PT) + " " + N(ox * PT) + " " + N((papel.H - oy - ch) * PT) + " cm /Im0 Do Q\n");
                     List<PointF[]> cortes, dobleces;
                     LineasDeParte(t, p, out cortes, out dobleces);
-                    if (lineas)
+                    bool oscuro = EsOscuro(d.Estilo.CFondo);
+                    sb.Append("q 0.9 w 1 J 1 j 0 0 0 RG\n");
+                    foreach (PointF[] l in cortes) if (!oscuro || !EsCorteInteriorColgador(t, l)) Polilinea(sb, l, mapa);
+                    if (oscuro && cortes.Any(l => EsCorteInteriorColgador(t, l)))
                     {
-                        sb.Append("q 0.9 w 1 J 1 j 0 0 0 RG\n");
-                        foreach (PointF[] l in cortes) Polilinea(sb, l, mapa);
-                        sb.Append("Q\nq 0.7 w [4 3] 0 d 0.35 0.35 0.35 RG\n");
-                        foreach (PointF[] l in dobleces) Polilinea(sb, l, mapa);
-                        sb.Append("Q\n");
+                        sb.Append("Q\nq 0.9 w 1 J 1 j 0.88 0.90 0.96 RG\n");
+                        foreach (PointF[] l in cortes) if (EsCorteInteriorColgador(t, l)) Polilinea(sb, l, mapa);
                     }
-                    string et = string.Format("{0} - Parte {1} de {2}.{3} Imprime al 100% (tamano real).", Limpio(d.Nombre), p.Indice, p.Total,
-                        p.Pestana ? " Recorta, dobla la pestana PEGAR AQUI y pegala por dentro de la parte " + (p.Indice + 1) + "." : "");
+                    sb.Append(oscuro ? "Q\nq 0.75 w [4 3] 0 d 0.88 0.90 0.96 RG\n" : "Q\nq 0.7 w [4 3] 0 d 0.35 0.35 0.35 RG\n");
+                    foreach (PointF[] l in dobleces) Polilinea(sb, l, mapa);
+                    sb.Append("Q\n");
+                    string et = string.Format("{0} - Parte {1} de {2} (100% tamano real)", Limpio(d.Nombre), p.Indice, p.Total);
                     sb.Append("BT /F1 7 Tf 0.3 g " + N(m * PT) + " " + N(m * PT * 0.45f) + " Td " + Texto(et) + " Tj ET\n");
+                    ReglaPdf(sb, papel.W, m);
                     pdf.Pagina(papel.W, papel.H, sb.ToString(), new Dictionary<string, int> { { "Im0", img } });
                 }
         }
@@ -1125,20 +1289,21 @@ namespace CajasPop
                 g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                 g.DrawImage(bp, new RectangleF(ox, oy, cw, ch));
             }
-            if (lineas)
+            List<PointF[]> cortes, dobleces;
+            LineasDeParte(t, p, out cortes, out dobleces);
+            Func<PointF, PointF> enPag = q => p.EnPagina(q, pw, ph, m);
+            bool oscuro = EsOscuro(d.Estilo.CFondo);
+            Color colClaro = Color.FromArgb(230, 235, 242, 255);
+            using (Pen pc = new Pen(Color.Black, 0.35f))
+            using (Pen pcc = new Pen(colClaro, 0.35f))
+            using (Pen pd = new Pen(oscuro ? colClaro : Color.FromArgb(90, 90, 90), 0.3f) { DashPattern = new[] { 4f, 3f } })
             {
-                List<PointF[]> cortes, dobleces;
-                LineasDeParte(t, p, out cortes, out dobleces);
-                Func<PointF, PointF> enPag = q => p.EnPagina(q, pw, ph, m);
-                using (Pen pc = new Pen(Color.Black, 0.3f))
-                using (Pen pd = new Pen(Color.FromArgb(90, 90, 90), 0.25f) { DashPattern = new[] { 4f, 3f } })
-                {
-                    foreach (PointF[] l in cortes) g.DrawLines(pc, l.Select(enPag).ToArray());
-                    foreach (PointF[] l in dobleces) g.DrawLines(pd, l.Select(enPag).ToArray());
-                }
+                foreach (PointF[] l in cortes) g.DrawLines(oscuro && EsCorteInteriorColgador(t, l) ? pcc : pc, l.Select(enPag).ToArray());
+                foreach (PointF[] l in dobleces) g.DrawLines(pd, l.Select(enPag).ToArray());
             }
             using (Font f = new Font("Segoe UI", 2.5f, GraphicsUnit.Millimeter))
-                g.DrawString(string.Format("{0} - Parte {1} de {2}{3}", Limpio(d.Nombre), p.Indice, p.Total, p.Pestana ? " · pega la pestaña PEGAR AQUÍ bajo la parte " + (p.Indice + 1) : ""), f, Brushes.Gray, m, ph - m - 1);
+                g.DrawString(string.Format("{0} - Parte {1} de {2}", Limpio(d.Nombre), p.Indice, p.Total), f, Brushes.Gray, m, ph - m - 1);
+            ReglaGdi(g, pw, ph, m);
         }
 
         static void AgregarMosaico(Pdf pdf, Diseno d, int img, Troquel t, Papel papel, bool lineas)
@@ -1154,7 +1319,7 @@ namespace CajasPop
                 sb.Append("q " + N(m * PT) + " " + N(m * PT) + " " + N(h.Region.Width * PT) + " " + N(h.Region.Height * PT) + " re W n\n");
                 PointF esq = mapa(new PointF(cont.X, cont.Y));
                 sb.Append("q " + N(cont.Width * PT) + " 0 0 " + N(cont.Height * PT) + " " + N(esq.X) + " " + N(esq.Y - cont.Height * PT) + " cm /Im0 Do Q\n");
-                if (lineas) LineasPdf(sb, t, mapa, "0.25 0.25 0.25", "0.45 0.45 0.45", 0.6f);
+                LineasPdf(sb, t, mapa, "0 0 0", EsOscuro(d.Estilo.CFondo) ? "0.88 0.90 0.96" : "0.35 0.35 0.35", 0.7f);
                 sb.Append("Q\n");
                 if (hojas.Count > 1)
                 {
@@ -1167,6 +1332,7 @@ namespace CajasPop
                     ? string.Format("{0} - Hoja {1} de {2} (fila {3}, columna {4}). Recorta por la linea azul y pega encima de la siguiente hoja.", Limpio(d.Nombre), h.Fila * h.Columnas + h.Columna + 1, hojas.Count, h.Fila + 1, h.Columna + 1)
                     : Limpio(d.Nombre) + " - imprimir al 100% (sin ajustar a pagina)";
                 sb.Append("BT /F1 7 Tf 0.3 g " + N(m * PT) + " " + N(m * PT * 0.35f) + " Td " + Texto(et) + " Tj ET\n");
+                ReglaPdf(sb, h.PapelW, m);
                 pdf.Pagina(h.PapelW, h.PapelH, sb.ToString(), new Dictionary<string, int> { { "Im0", img } });
             }
         }
@@ -1657,7 +1823,8 @@ namespace CajasPop
                 if (!string.IsNullOrWhiteSpace(f.Franquicia)) d.Franquicia = f.Franquicia;
                 if (!string.IsNullOrWhiteSpace(f.Numero)) d.Numero = f.Numero;
                 if (!string.IsNullOrWhiteSpace(f.Subtitulo)) d.Subtitulo = f.Subtitulo;
-                if (!string.IsNullOrWhiteSpace(f.Imagen) && File.Exists(f.Imagen)) d.ImgPersonaje = File.ReadAllBytes(f.Imagen);
+                if (f.ImagenBytes != null) d.ImgPersonaje = f.ImagenBytes;
+                else if (!string.IsNullOrWhiteSpace(f.Imagen) && File.Exists(f.Imagen)) d.ImgPersonaje = File.ReadAllBytes(f.Imagen);
                 l.Add(d);
             }
             return l;

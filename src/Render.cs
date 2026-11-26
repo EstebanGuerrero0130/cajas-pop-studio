@@ -146,8 +146,8 @@ namespace CajasPop
             if (d.Colgador) Colgador = new RectangleF(a3, b0 - HT, W, HT);
 
             // ----- contorno exterior (corte) -----
-            bool simple = d.GuardapolvoSimple && !TapaEnFrente;
-            bool sinFondo = d.FondoAparte && !TapaEnFrente;
+            bool simple = d.GuardapolvoSimple;
+            bool sinFondo = d.FondoAparte;
             FondoAparte = sinFondo;
             Contorno = HacerContorno(d, simple, sinFondo);
             ContornoArte = sinFondo ? HacerContorno(d, simple, false) : Contorno;

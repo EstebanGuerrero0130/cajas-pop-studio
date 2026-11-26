@@ -15,6 +15,7 @@ namespace CajasPop
     public enum EfectoTexto { Ninguno, Contorno, Degradado, Neon, Metalico, Sombra3D }
     public enum PanelCaja { Frente, LadoIzq, LadoDer, Trasera, Tapa, Fondo, Colgador }
     public enum FormaNumero { Cuadro, Circulo, Pildora, Hexagono, Estrella, Escudo, SinFondo }
+    public enum FormaHuecoBase { Circulo, Ovalo, Rectangulo }
 
     // ---------------- Texto o imagen libre colocado por el usuario ----------------
     [DataContract]
@@ -76,20 +77,20 @@ namespace CajasPop
                 h = 15.88f * k;
                 d = Math.Max(8.89f * k, fondoCm + 2f);
             }
-            string n = string.Format("Figura {0:0.#} cm{1}", altoCm, compacta ? " (compacta)" : "");
+            string n = string.Format("Figura {0:0} mm{1}", altoCm * 10f, compacta ? " (compacta)" : "");
             return new TipoCaja(n, w / 2.54f, h / 2.54f, d / 2.54f, compacta ? 0.22f : 0.22f, compacta ? 0.17f : 0.18f, 0.08f);
         }
 
-        public string ConMedidas() { return string.Format("{0}   ·   {1:0.#} × {2:0.#} × {3:0.#} cm", Nombre, AnchoIn * 2.54f, AltoIn * 2.54f, FondoIn * 2.54f); }
+        public string ConMedidas() { return string.Format("{0}   ·   {1:0} × {2:0} × {3:0} mm", Nombre, AnchoIn * 25.4f, AltoIn * 25.4f, FondoIn * 25.4f); }
 
         public static readonly List<TipoCaja> Predeterminadas = new List<TipoCaja>
         {
-            new TipoCaja("Estándar 4\" (normal)",  4.50f, 6.25f, 3.50f, 0.24f, 0.20f, 0.09f),
+            new TipoCaja("Estándar (100 mm)",      4.50f, 6.25f, 3.50f, 0.24f, 0.20f, 0.09f),
             ParaFigura(12f, 0, 0, false),
             ParaFigura(12f, 0, 0, true),
-            new TipoCaja("Super 6\"",              6.75f, 9.25f, 5.25f, 0.22f, 0.18f, 0.08f),
-            new TipoCaja("Jumbo 10\"",            10.50f,14.25f, 8.00f, 0.20f, 0.17f, 0.07f),
-            new TipoCaja("Mega 18\"",             15.00f,21.00f,11.50f, 0.18f, 0.15f, 0.06f),
+            new TipoCaja("Super (150 mm)",         6.75f, 9.25f, 5.25f, 0.22f, 0.18f, 0.08f),
+            new TipoCaja("Jumbo (250 mm)",        10.50f,14.25f, 8.00f, 0.20f, 0.17f, 0.07f),
+            new TipoCaja("Mega (450 mm)",         15.00f,21.00f,11.50f, 0.18f, 0.15f, 0.06f),
             new TipoCaja("Deluxe (escena)",        8.50f, 7.50f, 5.50f, 0.22f, 0.18f, 0.07f),
             new TipoCaja("Rides (vehículo)",       9.00f, 8.50f, 6.00f, 0.20f, 0.18f, 0.06f),
             new TipoCaja("Moments / 2-Pack",       7.50f, 6.25f, 3.50f, 0.24f, 0.20f, 0.07f),
@@ -176,6 +177,23 @@ namespace CajasPop
                 E("Festivo", "Pascua",             TipoPatron.Lunares,   "C5E1A5", "FFF59D", "7E57C2", "FFFFFF", "7E57C2", "FFFFFF", "4A148C", "Sniglet", "Fredoka", "Fredoka"),
                 E("Especial", "Holográfico",       TipoPatron.Degradado, "84FFFF", "EA80FC", "7C4DFF", "FFFFFF", "6200EA", "6200EA", "FFFFFF", "Russo One", "Michroma", "Russo One"),
                 E("Especial", "Diamante",          TipoPatron.Hexagonos, "E0F7FA", "FFFFFF", "00ACC1", "FFFFFF", "006064", "006064", "FFFFFF", "Cinzel Decorative", "Cinzel", "Cinzel"),
+                // Nuevos estilos Edición Pro con efectos avanzados de texto activados
+                EP("Edición Pro", "Neón Nocturno",     TipoPatron.Cuadricula, "09021C", "FF2BD6", "00F0FF", "11062E", "00F0FF", "FF2BD6", "000000", "Orbitron", "Audiowide", "Orbitron", CajasPop.EfectoTexto.Neon, CajasPop.EfectoTexto.Neon),
+                EP("Edición Pro", "Pulso Láser",       TipoPatron.Circuito,   "071A12", "00E676", "00E676", "0B1F16", "76FF03", "B9F6CA", "000000", "Oxanium", "Chakra Petch", "Oxanium", CajasPop.EfectoTexto.Neon, CajasPop.EfectoTexto.Contorno),
+                EP("Edición Pro", "Atardecer Arcade",  TipoPatron.Cuadricula, "1E052B", "FF4081", "FFD319", "12031C", "FF4081", "FF71CE", "12031C", "Monoton", "Righteous", "Righteous", CajasPop.EfectoTexto.Neon, CajasPop.EfectoTexto.Degradado),
+                EP("Edición Pro", "Cromo Imperial",    TipoPatron.Degradado,  "263238", "607D8B", "ECEFF1", "111619", "CFD8DC", "ECEFF1", "000000", "Russo One", "Michroma", "Russo One", CajasPop.EfectoTexto.Metalico, CajasPop.EfectoTexto.Metalico),
+                EP("Edición Pro", "Oro Real",          TipoPatron.Rayos,      "2B1B12", "4E342E", "FFD54F", "1C100B", "FFD54F", "FFE082", "000000", "Cinzel Decorative", "Cinzel", "Cinzel", CajasPop.EfectoTexto.Metalico, CajasPop.EfectoTexto.Metalico),
+                EP("Edición Pro", "Acero Legendario",  TipoPatron.Hexagonos,  "121C2D", "283E5E", "90CAF9", "0B111C", "B0BEC5", "E3F2FD", "0D47A1", "Cinzel Decorative", "Bebas Neue", "Cinzel", CajasPop.EfectoTexto.Metalico, CajasPop.EfectoTexto.Sombra3D),
+                EP("Edición Pro", "Bronce Ancestral",  TipoPatron.Llamas,     "2A0B08", "8D2A15", "FFAB91", "1A0604", "FF8A65", "FFCCBC", "000000", "MedievalSharp", "Uncial Antiqua", "MedievalSharp", CajasPop.EfectoTexto.Metalico, CajasPop.EfectoTexto.Metalico),
+                EP("Edición Pro", "Impacto Cómic",     TipoPatron.Semitono,   "FFD600", "E53935", "1565C0", "FFFFFF", "E53935", "FFFFFF", "111111", "Bangers", "Bangers", "Bangers", CajasPop.EfectoTexto.Sombra3D, CajasPop.EfectoTexto.Sombra3D),
+                EP("Edición Pro", "Furia Shonen",      TipoPatron.Velocidad,  "FF6D00", "FFE082", "1A1A1A", "1A1A1A", "FFD600", "FFFFFF", "D50000", "Bangers", "Dela Gothic One", "Bangers", CajasPop.EfectoTexto.Sombra3D, CajasPop.EfectoTexto.Sombra3D),
+                EP("Edición Pro", "Poder Dorado",      TipoPatron.Velocidad,  "FFC107", "FFF8E1", "1A1A1A", "1A1A1A", "FFEB3B", "FFFFFF", "B71C1C", "Luckiest Guy", "Dela Gothic One", "Bangers", CajasPop.EfectoTexto.Sombra3D, CajasPop.EfectoTexto.Sombra3D),
+                EP("Edición Pro", "Arena Campeón",     TipoPatron.Rayos,      "D50000", "FF6D00", "FFD600", "FFFFFF", "D50000", "FFD600", "111111", "Bowlby One", "Bangers", "Bowlby One", CajasPop.EfectoTexto.Sombra3D, CajasPop.EfectoTexto.Sombra3D),
+                EP("Edición Pro", "Píxel Retro",       TipoPatron.Pixeles,    "1E56E8", "64B5F6", "FFEB3B", "FFEB3B", "E53935", "FFFFFF", "0D47A1", "Press Start 2P", "Press Start 2P", "Press Start 2P", CajasPop.EfectoTexto.Sombra3D, CajasPop.EfectoTexto.Sombra3D),
+                EP("Edición Pro", "Prisma Pastel",     TipoPatron.Degradado,  "84FFFF", "EA80FC", "6200EA", "FFFFFF", "00B8D4", "FF4081", "311B92", "Fredoka", "Montserrat", "Fredoka", CajasPop.EfectoTexto.Degradado, CajasPop.EfectoTexto.Degradado),
+                EP("Edición Pro", "Nebulosa Cósmica",  TipoPatron.Estrellas,  "090E29", "FFFFFF", "00E5FF", "121842", "EA80FC", "84FFFF", "311B92", "Russo One", "Michroma", "Russo One", CajasPop.EfectoTexto.Degradado, CajasPop.EfectoTexto.Neon),
+                EP("Edición Pro", "Llama Carmesí",     TipoPatron.Llamas,     "1A0000", "9A0007", "FFAB00", "140202", "FF1744", "FF5252", "000000", "Creepster", "Nosifer", "Creepster", CajasPop.EfectoTexto.Degradado, CajasPop.EfectoTexto.Sombra3D),
+                EP("Edición Pro", "Olas del Mar",      TipoPatron.Ondas,      "01579B", "4FC3F7", "FFD600", "FFFFFF", "0277BD", "FFFFFF", "002F6C", "Luckiest Guy", "Bangers", "Luckiest Guy", CajasPop.EfectoTexto.Sombra3D, CajasPop.EfectoTexto.Degradado),
             });
             string[] conEfecto = { "Shonen explosivo", "Cómic clásico", "Arácnido", "Caricatura alegre", "Manga blanco y negro", "Patriota", "Sangriento",
                                    "Saiyajin dorado", "Pirata del mar", "Gigante verde", "Lucha libre", "Monstruos de bolsillo", "Fondo marino" };
@@ -210,6 +228,17 @@ namespace CajasPop
             Color f = Color.FromArgb(e.Fondo);
             e.Solapas = Color.FromArgb(255, (int)(f.R * 0.8), (int)(f.G * 0.8), (int)(f.B * 0.8)).ToArgb();
             e.FuenteNombre = fNombre; e.FuenteFranquicia = fFranq; e.FuenteNumero = fNum; e.FuenteInsignia = "Lilita One";
+            return e;
+        }
+
+        static Estilo EP(string cat, string nombre, TipoPatron p, string fondo, string patron, string acento, string banda,
+                         string txtNombre, string txtFranq, string contorno, string fNombre, string fFranq, string fNum,
+                         CajasPop.EfectoTexto efNombre, CajasPop.EfectoTexto efFranq)
+        {
+            Estilo e = E(cat, nombre, p, fondo, patron, acento, banda, txtNombre, txtFranq, contorno, fNombre, fFranq, fNum);
+            e.EfectoNombre = efNombre;
+            e.EfectoFranquicia = efFranq;
+            e.EfectoTexto = true;
             return e;
         }
 
@@ -314,6 +343,8 @@ namespace CajasPop
         [DataMember] public string Numero = "";
         [DataMember] public string Subtitulo = "";
         [DataMember] public string Imagen = "";
+        public byte[] ImagenBytes;
+        [DataMember] public string ImagenB64 { get { return ImagenBytes == null ? null : Convert.ToBase64String(ImagenBytes); } set { ImagenBytes = string.IsNullOrEmpty(value) ? null : Convert.FromBase64String(value); } }
     }
 
     // ---------------- Diseño completo ----------------
@@ -331,6 +362,9 @@ namespace CajasPop
         [DataMember] public string Descripcion;
         [DataMember] public string TextoInferior;
         [DataMember] public bool MostrarCodigoBarras;
+        [DataMember] public string CodigoBarrasTexto;
+        [DataMember] public bool UsarQR;
+        [DataMember] public string TextoQR;
 
         [DataMember] public Estilo Estilo;
         [DataMember] public string TipoCajaNombre;
@@ -346,6 +380,9 @@ namespace CajasPop
         [DataMember] public float PersonajeEscala;
         [DataMember] public float PersonajeY;
         [DataMember] public bool PersonajeEnLados;
+        [DataMember] public bool PersonajeEnVentana;
+        [DataMember] public bool MostrarDescripcionTrasera;
+        [DataMember] public bool CuadroImagenTrasera;
 
         [DataMember] public List<FilaLote> Lote;
 
@@ -394,8 +431,11 @@ namespace CajasPop
         [DataMember] public bool FondoAparte;
         /// base interna con hueco que sujeta al muñeco
         [DataMember] public bool BaseSujetadora;
-        /// diámetro de la base del muñeco (mm); 0 = automático
+        /// diámetro / ancho del hueco de la base del muñeco (mm); 0 = automático
         [DataMember] public float BaseMunecoMm;
+        [DataMember] public FormaHuecoBase BaseForma;
+        [DataMember] public float BaseLargoMm;
+        [DataMember] public bool BaseDecorada;
 
         public AjusteCapa Ajuste(string id)
         {
@@ -404,11 +444,13 @@ namespace CajasPop
             return a;
         }
 
-        public byte[] ImgPersonaje, ImgLateral, ImgLogo, ImgFondo;
+        public byte[] ImgPersonaje, ImgLateral, ImgTrasera, ImgLogo, ImgFondo, ImgEscenarioBase;
         [DataMember] public string ImgPersonajeB64 { get { return B(ImgPersonaje); } set { ImgPersonaje = U(value); } }
         [DataMember] public string ImgLateralB64 { get { return B(ImgLateral); } set { ImgLateral = U(value); } }
+        [DataMember] public string ImgTraseraB64 { get { return B(ImgTrasera); } set { ImgTrasera = U(value); } }
         [DataMember] public string ImgLogoB64 { get { return B(ImgLogo); } set { ImgLogo = U(value); } }
         [DataMember] public string ImgFondoB64 { get { return B(ImgFondo); } set { ImgFondo = U(value); } }
+        [DataMember] public string ImgEscenarioBaseB64 { get { return B(ImgEscenarioBase); } set { ImgEscenarioBase = U(value); } }
         static string B(byte[] b) { return b == null ? null : Convert.ToBase64String(b); }
         static byte[] U(string s) { return string.IsNullOrEmpty(s) ? null : Convert.FromBase64String(s); }
 
@@ -424,7 +466,7 @@ namespace CajasPop
             ColorSticker = Color.FromArgb(255, 255, 214, 0).ToArgb();
             Descripcion = "Escribe aquí la historia o descripción de tu personaje. Este texto aparece en la parte trasera de la caja.";
             TextoInferior = "Caja personalizada - hecha a mano";
-            MostrarCodigoBarras = true;
+            MostrarCodigoBarras = true; CodigoBarrasTexto = ""; UsarQR = false; TextoQR = "";
             Estilo = Estilo.Predeterminados[0].Clonar();
             AplicarTipoCaja(TipoCaja.Predeterminadas.FirstOrDefault(x => x.Nombre.Contains("compacta")) ?? TipoCaja.Predeterminadas[0]);
             Ventana = FormaVentana.Redondeada; VentanaSuperior = false;
@@ -440,8 +482,10 @@ namespace CajasPop
             Libres = new List<ElementoLibre>();
             NumForma = FormaNumero.Cuadro; NumFondo = Color.White.ToArgb(); NumTexto = Color.FromArgb(255, 18, 18, 20).ToArgb();
             NumBorde = Color.FromArgb(255, 18, 18, 20).ToArgb(); NumGrosor = 0; NumTam = 1f; NumPrefijo = ""; NumLadosCirculo = true;
-            PersonajeEscala = 1f; PersonajeY = 0; PersonajeEnLados = true;
+            PersonajeEscala = 1f; PersonajeY = 0; PersonajeEnLados = true; PersonajeEnVentana = false;
+            MostrarDescripcionTrasera = true; CuadroImagenTrasera = true;
             FondoAparte = true; BaseSujetadora = true; BaseMunecoMm = 0;
+            BaseForma = FormaHuecoBase.Circulo; BaseLargoMm = 0; BaseDecorada = true;
             Lote = new List<FilaLote>();
         }
 
@@ -449,7 +493,7 @@ namespace CajasPop
         {
             Diseno d = (Diseno)MemberwiseClone();
             d.Estilo = Estilo.Clonar();
-            d.Lote = Lote.Select(f => new FilaLote { Nombre = f.Nombre, Franquicia = f.Franquicia, Numero = f.Numero, Subtitulo = f.Subtitulo, Imagen = f.Imagen }).ToList();
+            d.Lote = Lote.Select(f => new FilaLote { Nombre = f.Nombre, Franquicia = f.Franquicia, Numero = f.Numero, Subtitulo = f.Subtitulo, Imagen = f.Imagen, ImagenBytes = f.ImagenBytes }).ToList();
             d.Libres = (Libres ?? new List<ElementoLibre>()).Select(x => x.Clonar()).ToList();
             d.Capas = new Dictionary<string, AjusteCapa>();
             if (Capas != null)
